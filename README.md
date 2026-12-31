@@ -82,6 +82,11 @@ It is a download of several gigabytes.
 
 Super+F1 shows this list on screen.
 
+![Every keyboard shortcut, grouped by what it does](screenshots/shortcuts-list.webp)
+
+<details>
+<summary>Shortcuts as text</summary>
+
 #### Open & find
 
 | Keys | What it does |
@@ -182,6 +187,7 @@ Super+F1 shows this list on screen.
 | Super + = | Zoom in |
 | Super + - | Zoom out |
 
+</details>
 
 ## Keeping it up to date
 
