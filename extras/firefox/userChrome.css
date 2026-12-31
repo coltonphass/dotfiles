@@ -1,0 +1,56 @@
+/* Catppuccin Mocha (mauve) for the Firefox interface. */
+:root {
+  color-scheme: dark !important;
+  --ctp-crust: #11111b; --ctp-mantle: #181825; --ctp-base: #1e1e2e; --ctp-s0: #313244;
+  --ctp-s1: #45475a; --ctp-text: #cdd6f4; --ctp-sub: #a6adc8; --ctp-mauve: #cba6f7;
+
+  --lwt-accent-color: var(--ctp-crust) !important;
+  --lwt-text-color: var(--ctp-text) !important;
+  --toolbox-textcolor: var(--ctp-text) !important;
+  --toolbar-bgcolor: var(--ctp-base) !important;
+  --toolbar-background-color: var(--ctp-base) !important;
+  --toolbar-color: var(--ctp-text) !important;
+  --toolbar-text-color: var(--ctp-text) !important;
+  --toolbar-field-background-color: var(--ctp-mantle) !important;
+  --toolbar-field-focus-background-color: var(--ctp-mantle) !important;
+  --toolbar-field-color: var(--ctp-text) !important;
+  --toolbar-field-focus-color: var(--ctp-text) !important;
+  --toolbar-field-border-color: var(--ctp-s0) !important;
+  --toolbar-field-focus-border-color: var(--ctp-mauve) !important;
+  --urlbarView-highlight-background: var(--ctp-s0) !important;
+  --urlbarView-highlight-color: var(--ctp-mauve) !important;
+  --chrome-content-separator-color: var(--ctp-s0) !important;
+
+  --color-accent-primary: var(--ctp-mauve) !important;
+  --color-accent-primary-hover: #d8bcf9 !important;
+  --color-accent-primary-active: #b4befe !important;
+  --focus-outline-color: var(--ctp-mauve) !important;
+  --button-background-color-primary: var(--ctp-mauve) !important;
+  --button-background-color-primary-hover: #d8bcf9 !important;
+  --button-background-color-primary-active: #b4befe !important;
+  --button-text-color-primary: var(--ctp-crust) !important;
+  --button-text-color-primary-hover: var(--ctp-crust) !important;
+  --button-text-color-primary-active: var(--ctp-crust) !important;
+
+  --tab-background-color-selected: var(--ctp-s0) !important;
+  --tab-text-color-selected: var(--ctp-mauve) !important;
+  --tab-text-color-hover: var(--ctp-text) !important;
+  --tab-border-color-accent: linear-gradient(96deg, #cba6f7, #f5c2e7) !important;
+  --tab-border-color-selected-leading: #cba6f7 !important;
+  --tab-border-color-selected-trailing: #f5c2e7 !important;
+  --tab-attention-dot-color: var(--ctp-mauve) !important;
+
+  --panel-background-color: var(--ctp-base) !important;
+  --panel-text-color: var(--ctp-text) !important;
+  --panel-border-color: var(--ctp-s1) !important;
+  --arrowpanel-background: var(--ctp-base) !important;
+  --arrowpanel-color: var(--ctp-text) !important;
+  --arrowpanel-border-color: var(--ctp-s1) !important;
+  --sidebar-background-color: var(--ctp-mantle) !important;
+  --sidebar-text-color: var(--ctp-text) !important;
+  --sidebar-border-color: var(--ctp-s0) !important;
+  --tabpanel-background-color: var(--ctp-base) !important;
+}
+#navigator-toolbox { background: var(--ctp-crust) !important; color: var(--ctp-text) !important; }
+#nav-bar, #PersonalToolbar { background: var(--ctp-base) !important; color: var(--ctp-text) !important; }
+#sidebar-main, #sidebar-box { background: var(--ctp-mantle) !important; color: var(--ctp-text) !important; }

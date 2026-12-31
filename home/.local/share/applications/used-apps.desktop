@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Used Apps
+Comment=Folder of everyday apps
+Exec=@HOME@/.local/bin/used-apps
+Icon=used-apps
+Categories=Utility;

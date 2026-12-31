@@ -1,0 +1,25 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file-raw",
+    "source": "~/.config/fastfetch/jolly-rogers/heart.txt",
+    "width": 22,
+    "height": 11,
+    "padding": { "top": 0, "left": 2, "right": 3 }
+  },
+  "display": { "separator": "  ", "color": { "keys": "#cba6f7", "title": "#cba6f7" } },
+  "modules": [
+    "title",
+    { "type": "custom", "format": "{#38;2;69;71;90}──────────────────────────────" },
+    { "type": "os", "key": "os    ", "format": "{name} {version-id}" },
+    { "type": "kernel", "key": "kernel", "keyColor": "#b4befe", "format": "{release}" },
+    { "type": "de", "key": "de    ", "keyColor": "#89b4fa" },
+    { "type": "packages", "key": "pkgs  ", "keyColor": "#94e2d5", "format": "{all}" },
+    { "type": "cpu", "key": "cpu   ", "keyColor": "#a6e3a1", "format": "{name}" },
+    { "type": "gpu", "key": "gpu   ", "keyColor": "#f9e2af", "format": "{name}" },
+    { "type": "memory", "key": "memory", "keyColor": "#fab387", "format": "{used} / {total}" },
+    { "type": "uptime", "key": "uptime", "keyColor": "#f38ba8" },
+    "break",
+    { "type": "colors", "symbol": "circle" }
+  ]
+}

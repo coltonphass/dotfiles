@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Called by rofi for each wallpaper that scrolls into view: IN OUT
+# Makes a small widescreen preview, trimmed evenly when the picture has another shape.
+exec magick -define jpeg:size=1600x1600 "$1[0]" -auto-orient -thumbnail '896x504^' -gravity center -extent 896x504 -define png:compression-level=1 "png:$2"

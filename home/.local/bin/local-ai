@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Private AI chat that runs on this computer (Ollama).
+#   local-ai          the bar button: off -> start it and open a chat; on -> close chats and stop it
+#   local-ai chat     open another chat (starts it if needed)
+#   local-ai code     start it, then run OpenCode in this terminal
+#   local-ai stop     close chats, stop it and free the graphics card
+#   local-ai status   one line of JSON for Waybar
+# Another model: put its name in ~/.config/local-ai-model
+set -euo pipefail
+MODEL=qwen3.5:9b
+if [ -s "$HOME/.config/local-ai-model" ]; then MODEL=$(<"$HOME/.config/local-ai-model"); fi
+API=http://127.0.0.1:11434
+export OLLAMA_HOST=127.0.0.1:11434
+OLLAMA=/usr/local/bin/ollama
+
+up() { curl -fs -m 1 "$API/api/version" >/dev/null; }
+refresh() { pkill -RTMIN+8 -x waybar || true; }
+start() {
+    if up; then return; fi
+    systemctl --user start local-ai
+    for _ in {1..40}; do if up; then refresh; return; fi; sleep .25; done
+    notify-send "Local AI" "It did not start. Details: journalctl --user -u local-ai"
+    return 1
+}
+stop() {
+    systemctl --user stop localai.slice
+    if systemctl is-active -q ollama; then systemctl stop ollama; fi    # the old system-wide one, if it is ever on
+    refresh
+}
+have_model() { "$OLLAMA" show "$MODEL" >/dev/null 2>&1; }
+get_model() {
+    if have_model; then return; fi
+    printf '\n  \e[1;35mFirst time setup\e[0m\n\n  The AI model (%s) is not on this computer yet.\n  It is a large download (several GB) and is only needed once.\n\n' "$MODEL"
+    read -rp "  Download it now? [y/N] " answer
+    if [[ ! $answer =~ ^[Yy] ]]; then return 1; fi
+    "$OLLAMA" pull "$MODEL"
+}
+chat() {
+    start
+    # A scope of its own, so restarting the bar never closes a chat and "stop" closes them all.
+    exec systemd-run --user --scope --quiet --collect --unit="local-ai-chat-$$-$RANDOM" --slice=localai.slice kitty --class local-ai --title "Local AI" "$0" window
+}
+
+case "${1:-toggle}" in
+    toggle) if up; then stop; else chat; fi ;;
+    chat) chat ;;
+    stop) stop ;;
+    code) start; if ! get_model; then exit 0; fi; exec "$HOME/.local/bin/opencode" ;;
+    window)
+        if ! get_model; then exit 0; fi
+        clear
+        printf '\n  \e[1;35mLocal AI\e[0m  %s\n  Private: nothing you type leaves this computer.\n  /bye or Ctrl+D closes this chat.  /clear starts over.\n\n' "$MODEL"
+        "$OLLAMA" run "$MODEL" || { echo; read -rp "  Something went wrong. Press Enter to close. " _; }
+        ;;
+    status)
+        if ! loaded=$(curl -fs -m 1 "$API/api/ps"); then
+            echo '{"text":"󰚩  Ask AI","tooltip":"Private AI chat on this computer (off)\nClick: start it and open a chat"}'
+        else
+            jq -c '([.models[]? | "\(.name), using \(.size_vram / 1e8 | round / 10) GB of graphics memory"] | join("\n")) as $m
+                | {text: "󰚩  AI on", class: "on", tooltip: ("Private AI chat on this computer (on)\n" + (if $m == "" then "Idle, using no graphics memory" else $m end) + "\nClick: close all chats and turn off\nRight-click: open another chat")}' <<<"$loaded"
+        fi ;;
+    *) sed -n '2,9s/^# //p' "$0"; exit 1 ;;
+esac

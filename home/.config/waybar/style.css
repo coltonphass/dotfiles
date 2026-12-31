@@ -1,0 +1,74 @@
+/* Square Catppuccin Mocha boxes. No animations or transitions. */
+* {
+  font-family: "JetBrainsMono Nerd Font";
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 0;
+  min-height: 0;
+  transition: none;
+  animation: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+window#waybar { background: #11111b; border-bottom: 2px solid #585b70; color: #cdd6f4; }
+.modules-left { margin-left: 6px; }
+.modules-right { margin-right: 6px; }
+
+#custom-apps, #workspaces, #mpris, #clock, #custom-weather, #tray,
+#cpu, #memory, #custom-gpu, #custom-ollama, #wireplumber, #custom-power {
+  background: #1e1e2e;
+  border: 2px solid #585b70;
+  padding: 0 12px;
+  margin: 5px 0;
+}
+#custom-apps { color: #cba6f7; font-size: 17px; border-color: #cba6f7; }
+#workspaces { padding: 0; }
+#workspaces button { padding: 0 11px; color: #a6adc8; background: transparent; border: none; }
+#workspaces button:hover { background: #313244; color: #cdd6f4; }
+#workspaces button.active { background: #cba6f7; color: #11111b; }
+#workspaces button.urgent { background: #f38ba8; color: #11111b; }
+#clock.time { color: #cba6f7; border-color: #cba6f7; }
+#mpris { color: #f5c2e7; }
+#mpris.paused { color: #7f849c; }
+#cpu { color: #89b4fa; }
+#memory { color: #94e2d5; }
+#custom-gpu { color: #a6e3a1; }
+#custom-ollama { color: #cba6f7; }
+#custom-ollama.on { color: #a6e3a1; }
+#wireplumber { color: #f9e2af; }
+#wireplumber.muted { color: #7f849c; }
+#custom-power { color: #f38ba8; }
+#custom-apps:hover, #mpris:hover, #cpu:hover, #memory:hover, #custom-gpu:hover,
+#custom-ollama:hover, #wireplumber:hover, #custom-power:hover { background: #313244; }
+
+tooltip { background: #1e1e2e; border: 2px solid #cba6f7; }
+tooltip label { color: #cdd6f4; }
+menu { background: #1e1e2e; border: 2px solid #585b70; color: #cdd6f4; }
+menu menuitem:hover { background: #313244; }
+
+/* Bottom bar */
+window#waybar.bottom { border-bottom: none; border-top: 2px solid #585b70; }
+#custom-used, #custom-search, #custom-overview, #custom-shortcuts, #custom-wallpaper, #custom-viz, #custom-dnd {
+  background: #1e1e2e; border: 2px solid #585b70; padding: 0 14px; margin: 6px 0;
+}
+#custom-used { color: #cba6f7; border-color: #cba6f7; }
+#custom-used:hover { background-color: #45475a; }
+#custom-dnd.on { color: #f38ba8; border-color: #f38ba8; }
+#custom-firefox, #custom-discord, #custom-code, #custom-kitty, #custom-ytmusic, #custom-steam, #custom-files, #custom-settings {
+  background-color: #1e1e2e; background-repeat: no-repeat; background-position: center; background-size: 28px 28px;
+  border: 2px solid #585b70; min-width: 44px; padding: 0; margin: 6px 0;
+}
+#custom-firefox { background-image: url("/usr/share/icons/Papirus/64x64/apps/firefox.svg"); }
+#custom-discord { background-image: url("/usr/share/icons/Papirus/64x64/apps/vesktop.svg"); }
+#custom-code { background-image: url("/usr/share/icons/Papirus/64x64/apps/vscode.svg"); }
+#custom-kitty { background-image: url("/usr/share/icons/Papirus/64x64/apps/kitty.svg"); }
+#custom-ytmusic { background-image: url("/usr/share/icons/Papirus/64x64/apps/youtube-music.svg"); }
+#custom-steam { background-image: url("/usr/share/icons/Papirus/64x64/apps/steam.svg"); }
+#custom-files { background-image: url("/usr/share/icons/Papirus/64x64/apps/system-file-manager.svg"); }
+#custom-settings { background-image: url("/usr/share/icons/hicolor/128x128/apps/com.system76.CosmicSettings.svg"); }
+#custom-firefox.running, #custom-discord.running, #custom-code.running, #custom-kitty.running, #custom-ytmusic.running, #custom-steam.running, #custom-files.running, #custom-settings.running { border-color: #cba6f7; background-color: #313244; }
+#custom-firefox:hover, #custom-discord:hover, #custom-code:hover, #custom-kitty:hover, #custom-ytmusic:hover, #custom-steam:hover, #custom-files:hover, #custom-settings:hover, #custom-search:hover, #custom-overview:hover, #custom-shortcuts:hover, #custom-wallpaper:hover, #custom-viz:hover, #custom-dnd:hover { background-color: #45475a; }
+
+/* Song buttons */
+#custom-prev, #custom-next { background: #1e1e2e; border: 2px solid #585b70; color: #f5c2e7; padding: 0 12px; margin: 5px 0; }
+#custom-prev:hover, #custom-next:hover { background: #313244; }

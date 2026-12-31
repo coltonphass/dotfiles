@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Open an app from a Waybar button:  bar-open COMMAND [ARGS...]
+# After a click, Waybar stops updating that button until the click command has finished, so this
+# hands the app over and exits at once. The app also gets:
+#   - its own scope and session, so restarting the bar never closes it
+#   - none of Waybar's open pipes, and not the private library path that only the bar needs
+for fd in /proc/self/fd/*; do
+    fd=${fd##*/}
+    if [ "$fd" -gt 2 ] && [ "$fd" != 255 ]; then eval "exec $fd>&-" 2>/dev/null; fi
+done
+unset LD_LIBRARY_PATH
+setsid systemd-run --user --scope --quiet --collect -- "$@" </dev/null >/dev/null 2>&1 &
+exit 0

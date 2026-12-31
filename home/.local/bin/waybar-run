@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Prefer Fedora's Waybar if installed, otherwise use the private copy.
+[ -x /usr/bin/waybar ] && exec /usr/bin/waybar "$@"
+export LD_LIBRARY_PATH="$HOME/.local/opt/waybar/lib"
+exec "$HOME/.local/opt/waybar/bin/waybar" "$@"

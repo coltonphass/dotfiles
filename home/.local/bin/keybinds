@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Keyboard shortcut help. Reads COSMIC's live shortcut files, so it is never out of date.
+
+keybinds             open the help screen (run again, press Escape or click to close)
+keybinds --markdown  print the same list as Markdown, for a README
+"""
+import os, re, sys
+CUSTOM = os.path.expanduser("~/.config/cosmic/com.system76.CosmicSettings.Shortcuts/v1/custom")
+DEFAULT = "/usr/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/defaults"
+KEYS = {"grave": "`", "space": "Space", "Return": "Enter", "slash": "/", "question": "?", "period": ".", "comma": ",", "equal": "=", "minus": "-", "Escape": "Esc", "Print": "Print Screen"}
+# Which box a custom shortcut goes in, by a word in its description. Anything else lands in "More".
+GROUPS = [("Music", r"music|song|bars"), ("Apps", r"terminal|vs code|discord|claude|opencode|steam|monitor|firefox|youtube|yazi"),
+          ("Open & find", r"search|launcher|used apps|shortcut|wallpaper|clipboard"), ("Windows", r"full screen"), ("Extras", r"bonsai|disturb|screenshot"), ("System", r"power|volume")]
+# Built-in actions worth showing: (box, action pattern, label, fixed key text when many are merged into one line)
+BUILTIN = [("Windows", r"Close$", "Close window", None), ("Windows", r"Maximize$", "Maximize (keeps the bars)", None), ("Windows", r"ToggleWindowFloating", "Float or tile this window", None),
+           ("Windows", r"ToggleTiling", "Tiling on or off", None), ("Windows", r"ToggleStacking", "Stack windows as tabs", None), ("Windows", r"ToggleOrientation", "Flip the split direction", None),
+           ("Windows", r"SwapWindow", "Swap two windows", None), ("Windows", r"Resizing\(Outwards", "Grow window (then arrows)", None), ("Windows", r"Resizing\(Inwards", "Shrink window (then arrows)", None),
+           ("Windows", r"Focus\(Left", "Move focus", "Arrows"), ("Windows", r"Move\(Left", "Move window", "Arrows"), ("Windows", r"System\(WindowSwitcher\)", "Switch between open windows", None),
+           ("Workspaces", r"^Workspace\(1", "Go to workspace", "1-9"), ("Workspaces", r"MoveToWorkspace\(1", "Send window to workspace", "1-9"), ("Workspaces", r"^NextWorkspace", "Next or previous workspace", "Arrows"),
+           ("Workspaces", r"^MoveToNextWorkspace", "Take window along", "Arrows"), ("Workspaces", r"System\(WorkspaceOverview", "Overview of everything", None),
+           ("Apps", r"System\(WebBrowser", "Firefox", None), ("Apps", r"System\(HomeFolder", "Files", None), ("Open & find", r"System\(AppLibrary", "All apps", None),
+           ("System", r"System\(LockScreen", "Lock screen", None), ("System", r"System\(LogOut", "Log out", None), ("System", r"System\(Screenshot", "Screenshot", None), ("System", r"^ZoomIn", "Zoom in", None), ("System", r"^ZoomOut", "Zoom out", None)]
+MUSIC_WINDOW = [("/", "Search for a song"), ("Space", "Play or pause"), ("N  P", "Next, previous"), ("\u2190  \u2192", "Seek 10 seconds"), ("\u2191  \u2193", "Volume"),
+                ("U", "Queue"), ("L  S  R", "Like, shuffle, repeat"), ("O", "Open YouTube Music (playlists)"), ("Q", "Close")]
+TITLES = ["Open & find", "Apps", "Windows", "Workspaces", "Music", "Inside the music window", "Extras", "System", "More"]
+
+def parse(path):
+    """Return {(modifiers, key): (action, description)}."""
+    try:
+        text = re.sub(r"^\s*//.*$", "", open(path).read(), flags=re.M)
+    except OSError:
+        return {}
+    binds = {}
+    for m in re.finditer(r"\(\s*modifiers:\s*\[([^\]]*)\]\s*,?(.*?)\)\s*:\s*((?:Spawn\(\"(?:[^\"\\]|\\.)*\"\))|\w+(?:\([^)]*\))?)", text, re.S):
+        mods = tuple(x for x in ("Super", "Ctrl", "Alt", "Shift") if x in re.findall(r"\w+", m[1]))
+        key = re.search(r'key:\s*"([^"]*)"', m[2])
+        desc = re.search(r'description:\s*Some\("([^"]*)"\)', m[2])
+        binds[mods, key[1] if key else ""] = (m[3], desc[1] if desc else "")
+    return binds
+
+def combo(mods, key, fixed=None):
+    name = fixed or KEYS.get(key, key.upper() if len(key) == 1 else key)
+    return " + ".join([*mods, *([name] if name else [])])
+
+def sections():
+    custom, default = parse(CUSTOM), parse(DEFAULT)
+    boxes = {t: [] for t in TITLES}
+    for (mods, key), (action, desc) in custom.items():
+        if action != "Disable":
+            box = next((g for g, words in GROUPS if re.search(words, desc, re.I)), "More")
+            boxes[box].append((combo(mods, key), desc or action))
+    for box, pattern, label, fixed in BUILTIN:
+        hit = next((k for k, (action, _) in default.items() if re.search(pattern, action) and k not in custom), None)
+        if hit:
+            boxes[box].append((combo(*hit, fixed), label))
+    boxes["Inside the music window"] = MUSIC_WINDOW
+    return [(t, rows) for t, rows in boxes.items() if rows]
+
+if "--markdown" in sys.argv:
+    for title, rows in sections():
+        print(f"### {title}\n\n| Keys | What it does |\n|---|---|")
+        print("\n".join(f"| {k.replace('|', chr(92) + '|').replace('`', '&#96;')} | {d} |" for k, d in rows) + "\n")
+    sys.exit()
+
+PRIVATE = os.path.expanduser("~/.local/opt/waybar/lib")
+if os.path.isdir(PRIVATE) and "KEYBINDS_ENV" not in os.environ:
+    os.execve(sys.executable, [sys.executable, os.path.abspath(__file__)], dict(os.environ, KEYBINDS_ENV="1", LD_LIBRARY_PATH=PRIVATE, GI_TYPELIB_PATH=PRIVATE))
+import warnings
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+import gi
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell
+CSS = b"""
+* { font-family: "JetBrainsMono Nerd Font"; font-size: 13px; transition: none; border-radius: 0; }
+window { background: rgba(17, 17, 27, 0.6); }
+.card { background: #1e1e2e; border: 2px solid #cba6f7; }
+.title { background: #181825; color: #cba6f7; font-weight: bold; font-size: 15px; padding: 11px 18px; border-bottom: 2px solid #45475a; }
+.columns { padding: 16px; }
+.box { border: 2px solid #45475a; padding: 10px 14px; }
+.head { color: #cba6f7; font-weight: bold; padding-bottom: 6px; }
+.keys { color: #f5c2e7; background: #313244; padding: 2px 7px; }
+.what { color: #cdd6f4; }
+"""
+FADE_MS = 160
+
+class Help(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="local.colt.Keybinds")
+        self.win = None
+
+    def do_activate(self):
+        if self.win:
+            return self.quit()
+        style = Gtk.CssProvider()
+        style.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        w = self.win = Gtk.ApplicationWindow(application=self)
+        w.set_app_paintable(True)
+        w.set_visual(w.get_screen().get_rgba_visual() or w.get_visual())
+        GtkLayerShell.init_for_window(w)
+        GtkLayerShell.set_namespace(w, "keybinds")
+        GtkLayerShell.set_layer(w, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_exclusive_zone(w, -1)
+        GtkLayerShell.set_keyboard_mode(w, GtkLayerShell.KeyboardMode.ON_DEMAND)
+        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM, GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
+            GtkLayerShell.set_anchor(w, edge, True)
+        def styled(widget, name):
+            widget.get_style_context().add_class(name)
+            return widget
+        card = styled(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), "card")
+        card.pack_start(styled(Gtk.Label(label="\uf11c  Keyboard shortcuts", xalign=0), "title"), False, False, 0)
+        columns = styled(Gtk.Box(spacing=14), "columns")
+        card.pack_start(columns, False, False, 0)
+        stacks, heights = [Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14) for _ in range(3)], [0, 0, 0]
+        for s in stacks:
+            columns.pack_start(s, False, False, 0)
+        for title, rows in sorted(sections(), key=lambda s: -len(s[1])):     # tallest first keeps columns even
+            box = styled(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), "box")
+            box.pack_start(styled(Gtk.Label(label=title, xalign=0), "head"), False, False, 0)
+            grid = Gtk.Grid(column_spacing=14, row_spacing=5)
+            for i, (keys, what) in enumerate(rows):
+                grid.attach(styled(Gtk.Label(label=keys, xalign=0, halign=Gtk.Align.START), "keys"), 0, i, 1, 1)
+                grid.attach(styled(Gtk.Label(label=what, xalign=0), "what"), 1, i, 1, 1)
+            box.pack_start(grid, False, False, 0)
+            shortest = heights.index(min(heights))
+            stacks[shortest].pack_start(box, False, False, 0)
+            heights[shortest] += len(rows) + 3
+        card.set_halign(Gtk.Align.CENTER)
+        card.set_valign(Gtk.Align.CENTER)
+        w.add(card)
+        w.connect("button-press-event", lambda *_: self.quit())
+        w.connect("key-press-event", lambda _, e: e.keyval == Gdk.KEY_Escape and self.quit())
+        w.set_opacity(0)
+        w.show_all()
+        self.start = None
+        def fade(_w, clock):
+            now = clock.get_frame_time() / 1000
+            self.start = self.start or now
+            t = min(1, (now - self.start) / FADE_MS)
+            w.set_opacity(t)
+            return t < 1
+        w.add_tick_callback(fade)
+
+Help().run([])

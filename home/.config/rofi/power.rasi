@@ -1,0 +1,81 @@
+/* Square, matte power menu: Catppuccin Mocha with mauve accents. */
+configuration {
+    show-icons: true;
+    hover-select: true;
+    me-select-entry: "";
+    me-accept-entry: "MousePrimary";
+    font: "JetBrainsMono Nerd Font 11";
+}
+
+* {
+    mantle:  #181825;
+    base:    #1e1e2e;
+    surface: #313244;
+    line:    #45475a;
+    text:    #cdd6f4;
+    sub:     #a6adc8;
+    mauve:   #cba6f7;
+    background-color: transparent;
+    text-color: @text;
+}
+
+window {
+    width: 760px;
+    border: 2px solid;
+    border-color: @mauve;
+    border-radius: 0px;
+    background-color: @base;
+}
+
+mainbox { spacing: 0px; children: [ textbox-prompt, listview, hint ]; }
+
+textbox-prompt {
+    expand: false;
+    content: "⏻  Power";
+    padding: 11px 16px;
+    border: 0px 0px 2px 0px;
+    border-color: @line;
+    background-color: @mantle;
+    text-color: @mauve;
+    font: "JetBrainsMono Nerd Font Bold 12";
+}
+
+listview {
+    margin: 14px;
+    columns: 5;
+    lines: 1;
+    spacing: 10px;
+    flow: horizontal;
+    fixed-columns: true;
+    fixed-height: true;
+    cycle: true;
+    scrollbar: false;
+}
+
+element {
+    orientation: vertical;
+    children: [ element-icon, element-text ];
+    spacing: 8px;
+    padding: 18px 4px 14px 4px;
+    border: 2px solid;
+    border-color: @line;
+    background-color: @mantle;
+    cursor: pointer;
+}
+element selected.normal { background-color: @surface; border-color: @mauve; }
+element-icon { size: 38px; horizontal-align: 0.5; cursor: inherit; }
+element-text { horizontal-align: 0.5; text-color: inherit; cursor: inherit; }
+element normal.normal, element alternate.normal { text-color: @sub; }
+element selected.normal { text-color: @text; }
+
+hint {
+    expand: false;
+    padding: 7px 16px;
+    background-color: @mantle;
+    children: [ textbox-hint ];
+}
+textbox-hint {
+    content: "←→ choose   ↵ select   Esc cancel";
+    text-color: @sub;
+    font: "JetBrainsMono Nerd Font 9";
+}

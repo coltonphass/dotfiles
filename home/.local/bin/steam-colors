@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""steam-colors         give stock Steam the Catppuccin colours (run again if a Steam update resets them)
+steam-colors remove  back to untouched Steam
+Restart Steam afterwards. Colours and opacity live in ~/.config/steam-colors/colors.js"""
+import os, re, shutil, sys
+ui = os.path.join(os.environ.get("STEAM_DIR") or os.path.expanduser("~/.local/share/Steam"), "steamui")
+page, mine, saved = ui + "/index.html", ui + "/steam-colors.js", ui + "/steam-colors.original.html"
+TAG = b"<script src=/steam-colors.js></script>"
+
+def write(data):
+    with open(page + ".new", "wb") as f:
+        f.write(data)
+    shutil.copymode(page, page + ".new")
+    os.replace(page + ".new", page)
+
+html = open(page, "rb").read()
+applied = TAG in html
+if sys.argv[1:] == ["remove"]:
+    if applied:
+        write(open(saved, "rb").read())
+    for f in (mine, saved):
+        if os.path.exists(f):
+            os.remove(f)
+    print("Removed. Restart Steam to see it.")
+elif not sys.argv[1:]:
+    if not applied:
+        # Steam restores any page whose size changed, so the script tag has to fit in the page's own blank space.
+        # (Closing </body> and </html> are optional in HTML; spaces inside style="..." mean nothing.)
+        new = re.sub(rb">\s+<", b"><", html).strip()
+        new = re.sub(rb'style="[^"]*"', lambda m: re.sub(rb"([:;]) +", rb"\1", m[0]), new).replace(b"</body></html>", b"")
+        new = new.replace(b'<script type="module"', TAG + b'<script type="module"', 1)
+        if TAG not in new or len(new) > len(html):
+            sys.exit("Steam's page has changed shape, so nothing was altered.")
+        shutil.copy(page, saved)
+        write(new.ljust(len(html)))
+    shutil.copy(os.path.expanduser("~/.config/steam-colors/colors.js"), mine)
+    print("Applied. Restart Steam to see it.")
+else:
+    sys.exit(__doc__)

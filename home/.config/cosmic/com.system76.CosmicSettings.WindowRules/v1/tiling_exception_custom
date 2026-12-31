@@ -1,0 +1,12 @@
+[
+    (
+        appid: "",
+        title: "Steam",
+        enabled: false,
+    ),
+    (
+        appid: "^steam$",
+        title: "^(Steam .+|.+Steam.*)$",
+        enabled: true,
+    ),
+]

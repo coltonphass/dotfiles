@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# topbar waybar | topbar cosmic : choose the custom bars or COSMIC's own (top and bottom).
+set -euo pipefail
+dir="$HOME/.config/cosmic/com.system76.CosmicPanel/v1"; mkdir -p "$dir"
+case "${1:-}" in
+    waybar) printf '[]' > "$dir/entries"; systemctl --user enable --now waybar-cosmic.service ;;
+    cosmic) systemctl --user disable --now waybar-cosmic.service; printf '["Panel","Dock"]' > "$dir/entries" ;;
+    *) echo "usage: topbar waybar|cosmic"; exit 1 ;;
+esac
+sleep 1
+pkill -x cosmic-panel || true   # COSMIC restarts it cleanly with the new setting

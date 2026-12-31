@@ -1,0 +1,10 @@
+/* Clipboard history: the launcher's look with one-line rows. */
+@import "launcher.rasi"
+mainbox { children: [ inputbar, listview, footer ]; }
+textbox-search { content: "󰅌"; }
+entry { placeholder: "Search what you copied..."; }
+listview { lines: 10; }
+element { padding: 8px 12px; }
+element-icon { size: 26px; }
+footer { children: [ textbox-hint ]; }
+textbox-hint { expand: true; content: "↵ copy   Alt+D remove   Alt+C clear all   Esc close"; }

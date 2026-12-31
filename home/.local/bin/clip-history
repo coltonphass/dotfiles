@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Clipboard history.
+#   clip-history          open the list (run again to close it)
+#   clip-history --watch  record what is copied; run by clip-history.service
+#   clip-history --clear  forget everything
+# The history is kept in memory only, so it is gone after a restart. Entries that an app
+# marks as a password are skipped.
+set -euo pipefail
+export CLIPHIST_DB_PATH="${XDG_RUNTIME_DIR:?}/clip-history.db" CLIPHIST_MAX_ITEMS=200
+umask 077
+if ! cliphist=$(type -P cliphist); then cliphist="$HOME/.local/bin/cliphist"; fi
+THUMBS="$XDG_RUNTIME_DIR/clip-history-thumbs"
+
+case "${1:-}" in
+    --watch)
+        wl-paste --type text --watch "$cliphist" store &
+        wl-paste --type image --watch "$cliphist" store &
+        wait -n; kill $(jobs -p) 2>/dev/null || true; exit 1 ;;
+    --clear) rm -rf "$THUMBS"; "$cliphist" wipe; exit ;;
+esac
+if pkill -x rofi; then exit 0; fi
+
+rows() {
+    local line id
+    mkdir -p "$THUMBS"
+    for line in "${ITEMS[@]}"; do
+        id=${line%%$'\t'*}
+        if [[ $line =~ \[\[\ binary\ data\ .*\ (png|jpe?g|webp|bmp|gif)\ ([0-9]+x[0-9]+) ]]; then
+            [ -s "$THUMBS/$id" ] || "$cliphist" decode <<<"$line" > "$THUMBS/$id"
+            printf 'Picture  %s\0icon\x1f%s\n' "${BASH_REMATCH[2]}" "$THUMBS/$id"
+        else
+            printf '%s\n' "${line#*$'\t'}"
+        fi
+    done
+}
+row=0
+while :; do
+    mapfile -t ITEMS < <("$cliphist" list)
+    status=0
+    if [ ${#ITEMS[@]} -eq 0 ]; then
+        rofi -dmenu -p Clipboard -theme "$HOME/.config/rofi/clipboard.rasi" -theme-str 'entry { placeholder: "Nothing copied yet"; }' </dev/null >/dev/null || true
+        exit 0
+    fi
+    pick=$(rows | rofi -dmenu -i -format i -no-custom -show-icons -selected-row "$row" -kb-custom-1 Alt+d -kb-custom-2 Alt+c \
+        -theme "$HOME/.config/rofi/clipboard.rasi") || status=$?
+    case $status in
+        0)  "$cliphist" decode <<<"${ITEMS[$pick]}" | wl-copy; exit 0 ;;
+        10) "$cliphist" delete <<<"${ITEMS[$pick]}"; rm -f "$THUMBS/${ITEMS[$pick]%%$'\t'*}"; row=$pick ;;
+        11) exec "$0" --clear ;;
+        *)  exit 0 ;;
+    esac
+done

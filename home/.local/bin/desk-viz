@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Toggle music bars along the bottom of the desktop, behind windows.
+if pkill -f -- '--app-id=desk-viz'; then exit 0; fi
+exec kitten panel --app-id=desk-viz --edge=bottom --layer=bottom --lines=9 \
+    --override-exclusive-zone --exclusive-zone=0 --focus-policy=not-allowed \
+    -o background_opacity=0 -o background_blur=0 -o window_padding_width=0 cava

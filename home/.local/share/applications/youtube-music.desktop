@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=YouTube Music
+Comment=Playlists, library and sign-in
+Exec=flatpak run com.github.th_ch.youtube_music
+Icon=youtube-music
+StartupWMClass=com.github.th-ch.youtube-music
+Categories=AudioVideo;Audio;

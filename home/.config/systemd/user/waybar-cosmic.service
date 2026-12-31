@@ -1,0 +1,15 @@
+[Unit]
+Description=Waybar top bar for COSMIC
+PartOf=cosmic-session.target
+After=cosmic-session.target
+StartLimitIntervalSec=0
+
+[Service]
+# Restarting the bar must never close apps that were opened from it
+KillMode=process
+ExecStart=%h/.local/bin/waybar-run
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=cosmic-session.target

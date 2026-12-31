@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Claude Code
+Comment=AI coding agent in ~/Projects
+Exec=kitty --class claude-code --directory @HOME@/Projects @HOME@/.local/bin/claude
+Icon=utilities-terminal
+Categories=Development;

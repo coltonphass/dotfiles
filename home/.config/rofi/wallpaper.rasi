@@ -1,0 +1,103 @@
+configuration {
+    show-icons: true;
+    font: "JetBrainsMono Nerd Font 11";
+}
+
+window {
+    location: south;
+    anchor: south;
+    y-offset: -32px;
+    width: 96%;
+    border: 1px solid;
+    border-radius: 0px;
+    border-color: #cba6f766;
+    background-color: #181825eb;
+    padding: 10px;
+}
+
+mainbox {
+    background-color: transparent;
+    spacing: 10px;
+    children: [ inputbar, listview ];
+}
+
+inputbar {
+    background-color: #1e1e2ecc;
+    border: 1px solid;
+    border-color: #45475a88;
+    border-radius: 0px;
+    padding: 7px 12px;
+    spacing: 12px;
+    children: [ prompt, entry ];
+}
+
+prompt {
+    background-color: transparent;
+    text-color: #cba6f7;
+    font: "JetBrainsMono Nerd Font Bold 12";
+}
+
+entry {
+    background-color: transparent;
+    text-color: #cdd6f4;
+    placeholder: "Type to filter or use Left/Right arrows...";
+    placeholder-color: #565f89;
+}
+
+listview {
+    layout: vertical;
+    columns: 4;
+    lines: 1;
+    flow: horizontal;
+    fixed-columns: true;
+    fixed-height: true;
+    spacing: 10px;
+    cycle: true;
+    scrollbar: false;
+    background-color: transparent;
+}
+
+element {
+    orientation: vertical;
+    children: [ element-icon, element-text ];
+    padding: 5px;
+    spacing: 5px;
+    border: 1px solid;
+    border-radius: 0px;
+    cursor: pointer;
+}
+
+element normal.normal,
+element alternate.normal {
+    background-color: #1e1e2e99;
+    border-color: #313244;
+}
+
+element selected.normal {
+    background-color: #313244e6;
+    border: 2px solid;
+    border-color: #cba6f7;
+}
+
+element-icon {
+    /* rofi reserves a 630px square; the negative margin trims it to a 16:9 row (630 - 2 x 138 = 354) */
+    size: 630px;
+    margin: -138px 0px;
+
+    border-radius: 0px;
+    horizontal-align: 0.5;
+    vertical-align: 0.5;
+    background-color: transparent;
+}
+
+element-text {
+    background-color: transparent;
+    text-color: #a6adc8;
+    horizontal-align: 0.5;
+    font: "JetBrainsMono Nerd Font 10";
+}
+
+element-text selected {
+    text-color: #cba6f7;
+    font: "JetBrainsMono Nerd Font Bold 10";
+}

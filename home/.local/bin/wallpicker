@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Wallpaper picker for COSMIC.
+#   wallpicker          open the rofi menu (run again to close it)
+#   wallpicker FILE     set FILE directly
+#   wallpicker --random set a random favourite (any wallpaper if there are none yet)
+# In the menu: Enter sets it, Alt+S stars or unstars it, Alt+O shows only the starred ones.
+# Writes to cosmic-bg's own config, which is applied live and re-read at login.
+set -euo pipefail
+
+WALL_DIR="$HOME/Pictures/Wallpapers/VectorZero"
+THEME="$HOME/.config/rofi/wallpaper.rasi"
+COSMIC="$HOME/.config/cosmic"
+FAVES="$HOME/.config/wallpaper-favourites"     # one "folder/name.ext" per line
+
+set_wallpaper() {
+    local img=$1 esc variant dir tmp line found
+    esc=${img//\\/\\\\}; esc=${esc//\"/\\\"}
+    for variant in Dark Light; do
+        dir="$COSMIC/com.system76.CosmicBackground.$variant/v1"
+        mkdir -p "$dir"
+        tmp=$(mktemp "$HOME/.cache/wallpicker.XXXXXX")
+        found=0
+        # Keep existing settings (scaling etc.) and swap only the image.
+        if [ -f "$dir/all" ]; then
+            while IFS= read -r line || [ -n "$line" ]; do
+                if [[ $line =~ ^[[:space:]]*source:\ .*\),$ ]]; then
+                    line="    source: Path(\"$esc\"),"; found=1
+                fi
+                printf '%s\n' "$line"
+            done < "$dir/all" > "$tmp"
+        fi
+        if [ "$found" = 0 ]; then
+            cat > "$tmp" <<RON
+(
+    output: "all",
+    source: Path("$esc"),
+    filter_by_theme: false,
+    rotation_frequency: 300,
+    transition_duration: 500,
+    filter_method: Lanczos,
+    scaling_mode: Zoom,
+    sampling_method: Alphanumeric,
+)
+RON
+        fi
+        chmod 644 "$tmp"
+        mv -f "$tmp" "$dir/all"
+        [ "$(cat "$dir/same-on-all" 2>/dev/null)" = true ] || printf 'true' > "$dir/same-on-all"
+    done
+}
+
+if [ $# -gt 0 ] && [ "$1" != --random ]; then
+    [ -f "$1" ] || { echo "wallpicker: no such file: $1" >&2; exit 1; }
+    set_wallpaper "$(realpath -- "$1")"
+    exit 0
+fi
+
+if [ $# -eq 0 ] && pkill -x rofi; then exit 0; fi
+
+mapfile -d '' -t FILES < <(find "$WALL_DIR" -type f \
+    \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) -print0 | sort -z)
+[ "${#FILES[@]}" -gt 0 ] || { notify-send "Wallpapers" "No images in $WALL_DIR"; exit 1; }
+
+declare -A STAR=()
+if [ -f "$FAVES" ]; then
+    while IFS= read -r f; do if [ -n "$f" ]; then STAR["$WALL_DIR/$f"]=1; fi; done < "$FAVES"
+fi
+save_stars() {
+    local tmp f
+    tmp=$(mktemp "$FAVES.XXXXXX")
+    for f in "${!STAR[@]}"; do printf '%s\n' "${f#"$WALL_DIR"/}"; done | sort > "$tmp"
+    mv -f "$tmp" "$FAVES"
+}
+
+# Start the menu on the current wallpaper.
+current=$(sed -n 's/^ *source: Path("\(.*\)"),$/\1/p' "$COSMIC/com.system76.CosmicBackground.Dark/v1/all" 2>/dev/null || true)
+if [ "${1:-}" = --random ]; then
+    pool=()
+    for f in "${!STAR[@]}"; do if [ -f "$f" ] && [ "$f" != "$current" ]; then pool+=("$f"); fi; done
+    if [ ${#pool[@]} -eq 0 ] && [ ${#STAR[@]} -eq 0 ]; then pool=("${FILES[@]}"); fi
+    if [ ${#pool[@]} -gt 0 ]; then set_wallpaper "${pool[$(shuf -i 0-$((${#pool[@]} - 1)) -n 1)]}"; fi
+    exit 0
+fi
+
+mkdir -p "$HOME/.cache/wallpicker"
+only=no filter="" at=$current
+while :; do
+    SHOWN=() row=0
+    for f in "${FILES[@]}"; do
+        if [ $only = yes ] && [ -z "${STAR[$f]:-}" ]; then continue; fi
+        if [ "$f" = "$at" ]; then row=${#SHOWN[@]}; fi
+        SHOWN+=("$f")
+    done
+    hint="Type to filter...   Alt+S star   Alt+O only starred"
+    if [ $only = yes ]; then hint="Starred only...   Alt+S unstar   Alt+O show all"; fi
+
+    # Labels are "folder/name", so typing a folder name filters to it.
+    status=0
+    answer=$(for f in "${SHOWN[@]}"; do
+        name=${f#"$WALL_DIR"/}
+        printf '%s%s\0icon\x1fthumbnail://%s\n' "${STAR[$f]:+★ }" "${name%.*}" "$f"
+    done | XDG_CACHE_HOME="$HOME/.cache/wallpicker" rofi -dmenu -i -format 'i|f' -no-custom -show-icons -selected-row "$row" -filter "$filter" \
+        -kb-custom-1 Alt+s -kb-custom-2 Alt+o \
+        -preview-cmd "$HOME/.local/bin/wallpicker-preview \"{input}\" \"{output}\"" \
+        -p "󰸉  Wallpapers" -theme "$THEME" -theme-str "entry { placeholder: \"$hint\"; }") || status=$?
+    pick=${answer%%|*} filter=${answer#*|}
+    picked=""
+    if [[ $pick =~ ^[0-9]+$ ]]; then picked=${SHOWN[$pick]:-}; fi
+    case $status in
+        0)  if [ -n "$picked" ]; then set_wallpaper "$picked"; fi; exit 0 ;;
+        10) if [ -n "$picked" ]; then
+                if [ -n "${STAR[$picked]:-}" ]; then unset "STAR[$picked]"; else STAR[$picked]=1; fi
+                save_stars; at=$picked
+            fi ;;
+        11) if [ $only = yes ]; then only=no; else only=yes; fi; filter=""; at=${picked:-$at} ;;
+        *)  exit 0 ;;
+    esac
+done

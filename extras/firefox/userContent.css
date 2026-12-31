@@ -1,0 +1,53 @@
+/* Catppuccin Mocha (mauve) for the new tab page and YouTube Music. */
+@-moz-document url("about:home"), url("about:newtab"), url("about:privatebrowsing") {
+  :root, body {
+    --newtab-background-color: #1e1e2e !important;
+    --newtab-background-color-secondary: #313244 !important;
+    --newtab-background-card: #313244 !important;
+    --newtab-text-primary-color: #cdd6f4 !important;
+    --newtab-text-secondary-color: #a6adc8 !important;
+    --newtab-primary-action-background: #cba6f7 !important;
+    --newtab-wordmark-color: #cba6f7 !important;
+    --color-accent-primary: #cba6f7 !important;
+  }
+  body { background-color: #1e1e2e !important; }
+}
+@-moz-document domain("music.youtube.com") {
+  html, ytmusic-app {
+    --ytmusic-background: #1e1e2e !important;
+    --ytmusic-general-background-a: #313244 !important;
+    --ytmusic-general-background-b: #1e1e2e !important;
+    --ytmusic-general-background-c: #1e1e2e !important;
+    --ytmusic-brand-background-solid: #181825 !important;
+    --ytmusic-nav-bar: #181825 !important;
+    --ytmusic-player-bar-background: #181825 !important;
+    --ytmusic-player-page-background: #1e1e2e !important;
+    --ytmusic-search-background: #313244 !important;
+    --ytmusic-menu-background: #313244 !important;
+    --ytmusic-dialog-background-color: #1e1e2e !important;
+    --ytmusic-color-black1: #181825 !important;
+    --ytmusic-color-black2: #181825 !important;
+    --ytmusic-color-black4: #1e1e2e !important;
+    --ytmusic-color-blackpure: #11111b !important;
+    --ytmusic-text-primary: #cdd6f4 !important;
+    --ytmusic-text-secondary: #a6adc8 !important;
+    --ytmusic-overlay-text-primary: #cdd6f4 !important;
+    --yt-spec-base-background: #1e1e2e !important;
+    --yt-spec-raised-background: #313244 !important;
+    --yt-spec-menu-background: #313244 !important;
+    --yt-spec-text-primary: #cdd6f4 !important;
+    --yt-spec-text-secondary: #a6adc8 !important;
+  }
+  html, body, ytmusic-app { background: #1e1e2e !important; }
+  ytmusic-player-bar { background: #181825 !important; }
+  #guide-wrapper, #mini-guide-background, #guide-content, ytmusic-guide-renderer { background: #181825 !important; }
+  /* Flat background instead of the coloured artwork blur */
+  ytmusic-browse-response #background.immersive-background { visibility: hidden !important; }
+  ytmusic-browse-response .background-gradient { background-image: none !important; }
+  #progress-bar, #volume-slider, #expand-volume-slider {
+    --paper-slider-active-color: #cba6f7 !important;
+    --paper-slider-knob-color: #cba6f7 !important;
+    --paper-slider-knob-start-color: #cba6f7 !important;
+    --paper-slider-container-color: #45475a !important;
+  }
+}

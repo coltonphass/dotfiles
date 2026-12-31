@@ -1,0 +1,537 @@
+#!/usr/bin/env python3
+"""Music window for kitty: album art, controls, search and queue.
+
+Shows whatever is playing through playerctl (Firefox, Pear Desktop, ...). Search, queue,
+like, shuffle and repeat use Pear Desktop's control API, which listens on this computer only.
+"""
+import hashlib, json, os, re, select, shutil, subprocess, sys, termios, time, tty, unicodedata
+import urllib.error, urllib.parse, urllib.request
+
+PEAR_APP = "com.github.th_ch.youtube_music"
+API = "http://127.0.0.1:26538"
+CLIENT_ID = os.path.expanduser("~/.config/nowplaying/pear-client-id")
+SONGS_ONLY = "EgWKAQIIAWoKEAkQBRAKEAMQBA=="
+MAUVE, PINK, TEXT, DIM, LINE = ("203;166;247", "245;194;231", "205;214;244", "127;132;156", "69;71;90")
+FIELDS = ["status", "title", "artist", "album", "mpris:artUrl", "mpris:length", "position", "volume", "playerInstance"]
+CACHE = os.path.expanduser("~/.cache/nowplaying")
+
+def col(c, s, bold=False):
+    return f"\033[{'1;' if bold else ''}38;2;{c}m{s}\033[0m"
+
+def clean(s):
+    return "".join(c for c in s if unicodedata.category(c)[0] != "C")
+
+def fit(s, width):
+    out, w = "", 0
+    for c in s:
+        n = 2 if unicodedata.east_asian_width(c) in "WF" else 1
+        if w + n > width - 1:
+            return out + "…"
+        out, w = out + c, w + n
+    return out
+
+def query(player=None):
+    fmt = "\x1f".join("{{%s}}" % f for f in FIELDS)
+    try:
+        r = subprocess.run(["playerctl", *(["-p", player] if player else []), "metadata", "--format", fmt], capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    parts = r.stdout.rstrip("\n").split("\x1f")
+    return dict(zip(FIELDS, map(clean, parts))) if r.returncode == 0 and len(parts) == len(FIELDS) else None
+
+def art(url):
+    if url.startswith("file://"):
+        p = urllib.parse.unquote(urllib.parse.urlparse(url).path)
+        return p if os.path.isfile(p) else None
+    if not url.startswith("https://"):
+        return None
+    os.makedirs(CACHE, exist_ok=True)
+    p = os.path.join(CACHE, hashlib.sha1(url.encode()).hexdigest())
+    if not os.path.exists(p):
+        try:
+            with urllib.request.urlopen(url, timeout=4) as r:
+                data = r.read(8_000_000)
+            for old in os.listdir(CACHE):
+                os.unlink(os.path.join(CACHE, old))
+            with open(p, "wb") as f:
+                f.write(data)
+        except OSError:
+            return None
+    return p
+
+def secs(v):
+    try:
+        return int(float(v)) // 1_000_000
+    except ValueError:
+        return 0
+
+def clock(s):
+    return f"{s // 60}:{s % 60:02d}"
+
+
+def find(node, key):
+    """Yield every value stored under key, at any depth."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k == key:
+                yield v
+            else:
+                yield from find(v, key)
+    elif isinstance(node, list):
+        for v in node:
+            yield from find(v, key)
+
+def runs(node):
+    return clean("".join(r.get("text", "") for r in (node or {}).get("runs", [])))
+
+
+# Pear is given a slider position but reports loudness, which is not linear. Measured (slider, reported) pairs:
+VOLUME = [(0, 0), (10, 2), (25, 6), (50, 20), (80, 55), (90, 74), (95, 86), (100, 100)]
+
+def slider(reported):
+    """Slider position that gives the reported loudness."""
+    for (s0, r0), (s1, r1) in zip(VOLUME, VOLUME[1:]):
+        if reported <= r1:
+            return round(s0 + (s1 - s0) * (reported - r0) / (r1 - r0))
+    return 100
+
+
+class Pear:
+    """Small client for Pear Desktop's API server."""
+    def __init__(self):
+        self.token, self.up, self.checked = None, False, 0
+        self.asked = self.asked_state = None
+        self.song, self.queue, self.like, self.shuffle, self.repeat, self.volume = None, [], None, None, None, None
+
+    def call(self, method, path, body=None, timeout=4):
+        headers = {"Content-Type": "application/json"}
+        if self.token:
+            headers["Authorization"] = "Bearer " + self.token
+        data = json.dumps(body).encode() if body is not None else None
+        with urllib.request.urlopen(urllib.request.Request(API + path, data, headers, method=method), timeout=timeout) as r:
+            raw = r.read()
+        return json.loads(raw) if raw else None
+
+    def v1(self, method, path, body=None, timeout=4):
+        """Call the API; returns None on failure."""
+        try:
+            if not self.token:
+                with open(CLIENT_ID) as f:
+                    self.token = self.call("POST", "/auth/" + f.read().strip())["accessToken"]
+            result = self.call(method, "/api/v1/" + path, body, timeout)
+            self.up = True
+            return result
+        except urllib.error.HTTPError as err:
+            if err.code == 401:
+                self.token = None
+        except (OSError, ValueError, KeyError, TypeError):
+            self.up, self.token = False, None
+        return None
+
+    def refresh(self, force=False):
+        now = time.time()
+        if not force and now - self.checked < (3 if self.up else 5):
+            return
+        self.checked = now
+        self.song = self.v1("GET", "song")
+        if not self.up:
+            self.queue = []
+            return
+        self.like = (self.v1("GET", "like-state") or {}).get("state")
+        self.shuffle = (self.v1("GET", "shuffle") or {}).get("state")
+        self.repeat = (self.v1("GET", "repeat-mode") or {}).get("mode")
+        state = (self.v1("GET", "volume") or {}).get("state")
+        if self.asked is not None and state is not None and self.asked_state in (None, state):
+            self.volume, self.asked_state = self.asked, state      # still where we put it
+        else:
+            self.volume, self.asked = None if state is None else slider(state), None
+        items = (self.v1("GET", "queue") or {}).get("items") or []
+        self.queue = []
+        for i, item in enumerate(items):
+            v = next(find(item, "playlistPanelVideoRenderer"), None)
+            if v:
+                self.queue.append({"index": i, "title": runs(v.get("title")), "sub": runs(v.get("shortBylineText")),
+                                   "time": runs(v.get("lengthText")), "now": bool(v.get("selected"))})
+
+    def search(self, text):
+        reply = self.v1("POST", "search", {"query": text, "params": SONGS_ONLY}, 12)
+        found = []
+        for x in find(reply, "musicResponsiveListItemRenderer"):
+            video = (x.get("playlistItemData") or {}).get("videoId")
+            cols = [runs(c["musicResponsiveListItemFlexColumnRenderer"].get("text")) for c in x.get("flexColumns", [])]
+            if video and cols:
+                parts = cols[1].split(" \u2022 ") if len(cols) > 1 else [""]
+                length = parts.pop() if re.fullmatch(r"[\d:]+", parts[-1]) else ""
+                found.append({"video": video, "title": cols[0], "sub": " \u2022 ".join(parts), "time": length})
+        return found if reply is not None else None
+
+    def play(self, video):
+        """Play a song now, keeping the rest of the queue."""
+        self.refresh(True)
+        spot = next((q["index"] + 1 for q in self.queue if q["now"]), 0)
+        self.v1("POST", "queue", {"videoId": video, "insertPosition": "INSERT_AFTER_CURRENT_VIDEO"})
+        for _ in range(12):
+            time.sleep(0.25)
+            if len((self.v1("GET", "queue") or {}).get("items") or []) > len(self.queue):
+                break
+        self.jump(spot)
+
+    def jump(self, index):
+        pause_others()
+        self.v1("PATCH", "queue", {"index": index})
+        self.v1("POST", "play")
+
+    def launch(self):
+        subprocess.Popen(["flatpak", "run", PEAR_APP], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def players():
+    try:
+        out = subprocess.run(["playerctl", "-a", "metadata", "--format", "{{playerInstance}}\x1f{{status}}"],
+                             capture_output=True, text=True, timeout=2).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [line.split("\x1f") for line in out.splitlines() if "\x1f" in line]
+
+is_pear = lambda name: "youtubemusic" in name.lower().replace("-", "").replace("_", "")
+
+def pause_others():
+    for name, status in players():
+        if status == "Playing" and not is_pear(name):
+            subprocess.run(["playerctl", "-p", name, "pause"], capture_output=True, timeout=2)
+
+def current(pear):
+    """The song to show: whichever player is playing, otherwise Pear, otherwise anything open."""
+    others = [p for p in players() if not is_pear(p[0])]
+    song = pear.song if pear.up else None
+    playing = next((n for n, st in others if st == "Playing"), None)
+    if song and (not song.get("isPaused") or not playing):
+        text = lambda k: clean(str(song.get(k) or ""))
+        return {"source": "pear", "status": "Paused" if song.get("isPaused") else "Playing", "title": text("title"),
+                "artist": text("artist"), "album": text("album"), "mpris:artUrl": text("imageSrc"),
+                "pos": int(song.get("elapsedSeconds") or 0), "total": int(song.get("songDuration") or 0), "vol": pear.volume}
+    m = query(playing or (others[0][0] if others else None)) if others else None
+    if m:
+        m.update(source=m["playerInstance"], pos=secs(m["position"]), total=secs(m["mpris:length"]))
+        try:
+            m["vol"] = round(float(m["volume"]) * 100)
+        except ValueError:
+            m["vol"] = None
+    return m
+
+
+TOKEN = re.compile(r"\033\[<(\d+);(\d+);(\d+)([Mm])|\033\[[0-9;]*[A-Za-z~]|.", re.S)
+PLAYER_KEYS = {" ": "toggle", "n": "next", "p": "prev", "\033[C": "fwd", "\033[D": "back", "\033[A": "louder", "\033[B": "quieter",
+               "/": "search", "u": "queue", "l": "like", "s": "shuffle", "r": "repeat", "o": "open", "q": "quit"}
+PLAYERCTL = {"toggle": ["play-pause"], "next": ["next"], "prev": ["previous"], "fwd": ["position", "10+"], "back": ["position", "10-"],
+             "louder": ["volume", "0.05+"], "quieter": ["volume", "0.05-"]}
+
+
+class Window:
+    def __init__(self):
+        self.pear, self.mode, self.text, self.results = Pear(), "player", "", []
+        self.pick, self.note, self.note_until, self.spots, self.last = 0, "", 0, [], None
+        self.m, self.pending = None, None
+
+    def say(self, text, seconds=3):
+        self.note, self.note_until = text, time.time() + seconds
+
+    # ---- drawing ----
+    def put(self, row, x, text):
+        if 1 <= row <= self.h:
+            self.out.append(f"\033[{row};{x}H{text}")
+
+    def button(self, row, x, label, action, on=False):
+        width = len(label) + 4
+        if x + width - 1 > self.w:
+            return x
+        colors = f"\033[48;2;{MAUVE}m\033[38;2;17;17;27m" if on else f"\033[48;2;49;50;68m\033[38;2;{TEXT}m"
+        self.put(row, x, f"{colors}  {label}  \033[0m")
+        self.spots.append((row, x, x + width - 1, action, None))
+        return x + width + 1
+
+    def rows(self, items, top, bottom, x, width, chosen, action, add=False):
+        """A clickable list that scrolls to keep the chosen row in view."""
+        size = max(1, bottom - top + 1)
+        first = max(0, min(chosen - size // 2, len(items) - size))
+        for line, i in enumerate(range(first, min(len(items), first + size))):
+            it, sel = items[i], i == chosen
+            tail = f" {it['time']:>6}" + ("  \uf067 " if add else "")
+            room = max(8, width - len(tail) - 3)
+            title = fit(it["title"], max(6, room * 3 // 5))
+            sub = fit(it["sub"], max(4, room - len(title) - 2))
+            body = col(MAUVE if sel or it.get("now") else TEXT, title, sel or it.get("now")) + "  " + col(DIM, sub)
+            mark = col(MAUVE, "\uf04b " if it.get("now") else "\u258c " if sel else "  ")
+            self.put(top + line, x, mark + body)
+            self.put(top + line, x + width - len(tail), col(DIM, tail))
+            if add:
+                self.spots.append((top + line, x + width - 4, x + width, "enqueue", i))
+            self.spots.append((top + line, x, x + width - (5 if add else 0), action, i))
+
+    def draw(self):
+        self.w, self.h = shutil.get_terminal_size()
+        w, h, m, self.out, self.spots = self.w, self.h, self.m, [], []
+        key = (w, h, self.mode, m and (m["title"], m["mpris:artUrl"]))
+        fresh = key != self.last
+        self.out.append("\033_Ga=d\033\\\033[2J" if fresh else "")
+        art_box = None
+        if self.mode == "player":
+            art_box = self.draw_player(m)
+        elif self.mode == "search":
+            self.draw_search()
+        else:
+            self.draw_queue()
+        if self.note and time.time() < self.note_until:
+            self.put(h, 3, "\033[K" + col(PINK, fit(self.note, w - 4)))
+        elif self.note:
+            self.note = ""
+            self.put(h, 1, "\033[K")
+        sys.stdout.write("".join(self.out))
+        sys.stdout.flush()
+        if fresh:
+            img = art(m["mpris:artUrl"]) if m and art_box else None
+            if img:
+                subprocess.run(["kitten", "icat", "--stdin=no", "--transfer-mode=file", "--scale-up",
+                                f"--place={art_box[0]}x{art_box[1]}@2x1", img], stderr=subprocess.DEVNULL)
+            self.last = key
+
+    def draw_player(self, m):
+        w, h = self.w, self.h
+        side = w >= 110 and len(self.pear.queue) > 1
+        area = w * 3 // 5 if side else w
+        box_h = max(3, h - 3)
+        box_w = min(box_h * 2 + 2, area // 3)
+        x, room = box_w + 6, max(10, area - box_w - 8)
+        blank = "\033[" + str(room) + "X"
+        lines = []
+        if m:
+            bar = max(5, min(room - 16, 60))
+            done = min(bar, bar * m["pos"] // m["total"]) if m["total"] else 0
+            lines = [col(MAUVE, fit(m["title"], room), True), col(PINK, fit(m["artist"], room))]
+            if h >= 12:
+                lines += [col(DIM, fit(m["album"], room)), ""]
+            lines += [col(MAUVE, "\u2501" * done) + col(LINE, "\u2501" * (bar - done)) + "  "
+                      + col(TEXT, f"{clock(m['pos'])} / {clock(m['total'])}" if m["total"] else clock(m["pos"]))]
+        else:
+            lines = [col(MAUVE, "\uf001  Nothing playing", True), col(DIM, fit("Press / to search for a song", room))]
+        extra = 2 + (1 if h >= 10 else 0) + (2 if h >= 14 else 0)
+        top = max(1, (h - len(lines) - extra) // 2 + 1)
+        for i, text in enumerate(lines):
+            self.put(top + i, x, blank + text)
+        if m and m["total"]:
+            self.spots.append((top + len(lines) - 1, x, x + bar - 1, "seek", None))
+        row = top + len(lines) + (1 if h >= 10 else 0)
+        at = x
+        for icon, action in (("\uf048", "prev"), ("\uf04c" if m and m["status"] == "Playing" else "\uf04b", "toggle"), ("\uf051", "next"),
+                             ("\uf027", "quieter"), ("\uf028", "louder")):
+            at = self.button(row, at, icon, action, action == "toggle")
+        if m and m.get("vol") is not None and at + 5 < x + room:
+            self.put(row, at, col(DIM, f"{m['vol']}% "))
+        row += 2 if h >= 14 else 1
+        p, at = self.pear, x
+        ours = bool(m and m["source"] == "pear")
+        for icon, action, on in (("\uf002", "search", False), ("\uf03a", "queue", False), ("\uf004", "like", ours and p.like == "LIKE"),
+                                 ("\uf074", "shuffle", ours and bool(p.shuffle)),
+                                 ("\uf01e 1" if p.repeat == "ONE" else "\uf01e", "repeat", ours and p.repeat in ("ONE", "ALL")), ("\uf2d0", "open", False)):
+            at = self.button(row, at, icon, action, on)
+        if h >= 14:
+            self.put(row + 2, x, blank + col(DIM, fit("/ search  u queue  l like  s shuffle  r repeat  o playlists", room)))
+        if side:
+            left, width = area + 2, w - area - 3
+            self.put(2, left, col(MAUVE, "\uf03a  Up next", True))
+            for r in range(4, h):
+                self.put(r, left, "\033[K")
+            now = next((i for i, q in enumerate(p.queue) if q["now"]), 0)
+            self.rows(p.queue, 4, h - 1, left, width, now, "jump")
+        return box_w, box_h
+
+    def draw_search(self):
+        self.put(2, 3, "\033[K" + col(MAUVE, "\uf002  ", True) + col(TEXT, fit(self.text, self.w - 12)) + col(MAUVE, "\u258f"))
+        self.spots.append((1, self.w - 6, self.w, "leave", None))
+        self.put(1, self.w - 5, col(DIM, "\uf00d"))
+        for r in range(4, self.h + 1):
+            self.put(r, 1, "\033[K")
+        self.rows(self.results, 4, self.h - 2, 3, self.w - 5, self.pick, "choose", add=True)
+        self.put(self.h, 3, col(DIM, fit("enter play   tab add to queue   \u2191\u2193 pick   esc back", self.w - 4)))
+
+    def draw_queue(self):
+        self.put(2, 3, "\033[K" + col(MAUVE, "\uf03a  Queue", True) + col(DIM, f"   {len(self.pear.queue)} songs"))
+        self.spots.append((1, self.w - 6, self.w, "leave", None))
+        self.put(1, self.w - 5, col(DIM, "\uf00d"))
+        for r in range(4, self.h + 1):
+            self.put(r, 1, "\033[K")
+        if self.pear.queue:
+            self.pick = min(self.pick, len(self.pear.queue) - 1)
+            self.rows(self.pear.queue, 4, self.h - 2, 3, self.w - 5, self.pick, "jump")
+        else:
+            self.put(4, 3, col(DIM, "The queue is empty. Press / to search for a song."))
+        self.put(self.h, 3, col(DIM, fit("enter play   x remove   \u2191\u2193 pick   esc back", self.w - 4)))
+
+    # ---- input ----
+    def need_pear(self, then=None):
+        """True if Pear is ready; otherwise start it and remember what to do next."""
+        self.pear.refresh(True)
+        if self.pear.up:
+            return True
+        if not self.pending:
+            self.pear.launch()
+        self.pending = (then, time.time() + 40)
+        self.say("Starting YouTube Music\u2026", 40)
+        return False
+
+    def run_search(self):
+        if self.text.strip() and self.need_pear("search"):
+            found = self.pear.search(self.text.strip())
+            self.results, self.pick = found or [], 0
+            if found is None:
+                self.say("Search failed. Try again in a moment.")
+            elif not found:
+                self.say("No songs found.")
+            self.searched = self.text
+
+    def act(self, action, arg=None):
+        p, m = self.pear, self.m
+        ours = bool(m and m["source"] == "pear")
+        if action == "quit":
+            return False
+        if action in ("search", "queue"):
+            self.mode, self.pick, self.searched = action, 0, None
+            if action == "search":
+                self.text, self.results = "", []
+            if self.need_pear() and action == "queue":
+                self.pick = next((i for i, q in enumerate(p.queue) if q["now"]), 0)
+        elif action == "leave":
+            self.mode = "player"
+        elif action == "open":
+            p.launch()
+            self.say("Opening YouTube Music for playlists and sign-in")
+        elif action == "choose" and arg < len(self.results):
+            self.say("Playing " + self.results[arg]["title"])
+            p.play(self.results[arg]["video"])
+            self.mode = "player"
+        elif action == "enqueue" and arg < len(self.results):
+            p.v1("POST", "queue", {"videoId": self.results[arg]["video"], "insertPosition": "INSERT_AT_END"})
+            self.say("Added " + self.results[arg]["title"])
+        elif action == "jump" and arg < len(p.queue):
+            p.jump(p.queue[arg]["index"])
+        elif action == "remove" and arg < len(p.queue):
+            p.v1("DELETE", f"queue/{p.queue[arg]['index']}")
+        elif action in ("like", "shuffle", "repeat"):
+            if not ours:
+                self.say("Works for songs played from YouTube Music's own app (press / to search)")
+            else:
+                p.v1("POST", {"like": "like", "shuffle": "shuffle", "repeat": "switch-repeat"}[action], {"iteration": 1} if action == "repeat" else None)
+        elif action == "seek" and m:
+            target = int(arg * m["total"])
+            if ours:
+                p.v1("POST", "seek-to", {"seconds": target})
+            else:
+                self.playerctl("position", str(target))
+        elif action in PLAYERCTL and m:
+            if not ours:
+                self.playerctl(*PLAYERCTL[action])
+            elif action in ("louder", "quieter"):
+                p.asked, p.asked_state = max(0, min(100, (p.volume or 0) + (5 if action == "louder" else -5))), None
+                p.volume = p.asked
+                p.v1("POST", "volume", {"volume": p.asked})
+            else:
+                path, body = {"toggle": ("toggle-play", None), "next": ("next", None), "prev": ("previous", None),
+                              "fwd": ("go-forward", {"seconds": 10}), "back": ("go-back", {"seconds": 10})}[action]
+                p.v1("POST", path, body)
+        return True
+
+    def playerctl(self, *args):
+        try:
+            subprocess.run(["playerctl", "-p", self.m["source"], *args], capture_output=True, timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    def handle(self, data):
+        for t in TOKEN.finditer(data):
+            tok = t.group(0)
+            if t.group(1) is not None:
+                button, cx, cy = int(t.group(1)), int(t.group(2)), int(t.group(3))
+                if button in (64, 65) and self.mode != "player":
+                    self.move(-1 if button == 64 else 1)
+                elif button == 0 and t.group(4) == "M":
+                    hit = next((s for s in self.spots if s[0] == cy and s[1] <= cx <= s[2]), None)
+                    if hit:
+                        _, a, b, action, arg = hit
+                        self.act(action, (cx - a) / max(1, b - a) if action == "seek" else arg)
+                continue
+            if self.mode == "player":
+                if tok in PLAYER_KEYS and not self.act(PLAYER_KEYS[tok]):
+                    return False
+            elif tok == "\033":
+                self.mode = "player"
+            elif tok in ("\033[A", "\033[B"):
+                self.move(-1 if tok == "\033[A" else 1)
+            elif self.mode == "queue":
+                if tok in "\r\n":
+                    self.act("jump", self.pick)
+                elif tok == "x":
+                    self.act("remove", self.pick)
+                elif tok in ("u", "q"):
+                    self.mode = "player"
+            elif tok in "\r\n":
+                if self.results and self.searched == self.text:
+                    self.act("choose", self.pick)
+                else:
+                    self.run_search()
+            elif tok == "\t":
+                self.act("enqueue", self.pick)
+            elif tok in "\x7f\b":
+                self.text = self.text[:-1]
+            elif tok.isprintable() and not tok.startswith("\033"):
+                self.text += tok
+        return True
+
+    def move(self, step):
+        size = len(self.results if self.mode == "search" else self.pear.queue)
+        self.pick = max(0, min(size - 1, self.pick + step))
+
+    def tick(self):
+        self.pear.refresh()
+        if self.pear.up and self.pear.song is not None and self.mode == "player":
+            self.pear.song = self.pear.v1("GET", "song") or self.pear.song
+        if self.pending:
+            then, limit = self.pending
+            self.pear.refresh(True)
+            if self.pear.up:
+                self.pending, self.note_until = None, 0
+                if then == "search":
+                    self.run_search()
+            elif time.time() > limit:
+                self.pending = None
+                self.say("YouTube Music did not start. Open it from the bottom bar and try again.", 8)
+        self.m = current(self.pear)
+
+    def run(self):
+        fd = sys.stdin.fileno()
+        saved = termios.tcgetattr(fd)
+        sys.stdout.write("\033[?25l\033[?1000h\033[?1006h")
+        try:
+            tty.setcbreak(fd)
+            while True:
+                self.tick()
+                self.draw()
+                while select.select([fd], [], [], 1)[0]:
+                    data = os.read(fd, 4096).decode(errors="ignore")
+                    if not data or not self.handle(data):
+                        return
+                    if self.mode == "player":
+                        time.sleep(0.2)
+                        self.pear.refresh(True)
+                        break
+                    self.draw()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+            sys.stdout.write("\033[?1006l\033[?1000l\033[?25h\033[0m\n")
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    Window().run()

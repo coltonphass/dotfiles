@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Volume menu for the top bar. Run again, press Escape or click outside to close it.
+
+Up and Down change the volume, M mutes the sound, N mutes the microphone, D deafens (both).
+"""
+import json, os, re, subprocess, sys
+PRIVATE = os.path.expanduser("~/.local/opt/waybar/lib")
+if os.path.isdir(PRIVATE) and "VOLMENU_ENV" not in os.environ:
+    os.execve(sys.executable, [sys.executable, os.path.abspath(__file__)], dict(os.environ, VOLMENU_ENV="1", LD_LIBRARY_PATH=PRIVATE, GI_TYPELIB_PATH=PRIVATE))
+import warnings
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+import gi
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell
+
+CLEAN = {k: v for k, v in os.environ.items() if k not in ("LD_LIBRARY_PATH", "GI_TYPELIB_PATH", "VOLMENU_ENV")} | {"LC_ALL": "C.UTF-8"}
+STEP, FADE_MS = 5, 120
+CSS = b"""
+* { font-family: "JetBrainsMono Nerd Font"; font-size: 13px; transition: none; border-radius: 0; }
+window { background: transparent; }
+.card { background: #1e1e2e; border: 2px solid #cba6f7; }
+.title { background: #181825; color: #cba6f7; font-weight: bold; font-size: 15px; padding: 11px 16px; border-bottom: 2px solid #45475a; }
+.body { padding: 14px 16px 16px 16px; }
+.name { color: #cdd6f4; }
+.value { color: #a6adc8; }
+.head { color: #cba6f7; font-weight: bold; }
+button { background: #181825; background-image: none; border: 2px solid #45475a; box-shadow: none; text-shadow: none; outline: none; padding: 8px 10px; color: #a6adc8; }
+button label { color: inherit; }
+button:hover, button:focus { background: #313244; border-color: #cba6f7; color: #cdd6f4; }
+button.on { background: #313244; border-color: #f38ba8; color: #f38ba8; }
+button.device { border-color: transparent; background: transparent; padding: 6px 8px; }
+button.device:hover, button.device:focus { background: #313244; border-color: transparent; }
+button.device.current { color: #cba6f7; }
+scale { padding: 6px 0; }
+scale trough { background: #313244; border: none; min-height: 12px; }
+scale highlight { background: #cba6f7; border: none; min-height: 12px; }
+scale slider { background: #cdd6f4; background-image: none; border: none; box-shadow: none; min-width: 10px; min-height: 22px; margin: -5px 0; }
+scale.muted highlight { background: #585b70; }
+"""
+
+def pactl(*args, read=False):
+    run = subprocess.run(["pactl", *(["-f", "json"] if read else []), *args], env=CLEAN, capture_output=True, text=True)
+    if read:
+        try:
+            return json.loads(run.stdout)
+        except ValueError:
+            return []
+
+def pretty(text):
+    screen = re.search(r"HDMI.*\[(.+)\]|DisplayPort.*\[(.+)\]", text)
+    if screen:
+        return f"Monitor ({screen[1] or screen[2]})"
+    return re.sub(r"\s+(Analog|Digital)?\s*(Stereo|Mono)( \(.*\))?$", "", text).strip()
+
+def read_state():
+    info = pactl("info", read=True) or {}
+    state = {}
+    for kind in ("sink", "source"):
+        devices = [d for d in pactl("list", kind + "s", read=True) if not d["name"].endswith(".monitor")]
+        current = next((d for d in devices if d["name"] == info.get(f"default_{kind}_name")), None)
+        volume = [int(c["value_percent"].rstrip("%")) for c in current["volume"].values()] if current else [0]
+        state[kind] = {"devices": [(d["name"], pretty(d["description"])) for d in devices], "current": current and current["name"],
+                       "volume": max(volume), "mute": bool(current and current["mute"])}
+    return state
+
+class Volume(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="local.colt.Volume")
+        self.win, self.closing, self.busy, self.state, self.touched = None, False, False, None, {}
+
+    def do_activate(self):
+        if self.win:
+            return self.close()
+        style = Gtk.CssProvider()
+        style.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        w = self.win = Gtk.ApplicationWindow(application=self)
+        w.set_app_paintable(True)
+        w.set_visual(w.get_screen().get_rgba_visual() or w.get_visual())
+        GtkLayerShell.init_for_window(w)
+        GtkLayerShell.set_namespace(w, "volmenu")
+        GtkLayerShell.set_layer(w, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_exclusive_zone(w, -1)
+        GtkLayerShell.set_keyboard_mode(w, GtkLayerShell.KeyboardMode.ON_DEMAND)
+        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM, GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
+            GtkLayerShell.set_anchor(w, edge, True)
+
+        card = self.styled(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), "card")
+        card.set_size_request(400, -1)
+        card.pack_start(self.styled(Gtk.Label(label="\U000f057e  Volume", xalign=0), "title"), False, False, 0)
+        body = self.styled(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12), "body")
+        card.pack_start(body, False, False, 0)
+        self.sliders, self.values, self.lists = {}, {}, {}
+        for kind, name in (("sink", "Sound"), ("source", "Microphone")):
+            body.pack_start(self.slider(kind, name), False, False, 0)
+        row = Gtk.Box(spacing=8, homogeneous=True)
+        self.mute_sound, self.mute_mic, self.deafen = (self.button(text, act) for text, act in (
+            ("\U000f075f  Mute", lambda: self.toggle("sink")), ("\U000f036d  Mic off", lambda: self.toggle("source")), ("\U000f07ce  Deafen", self.toggle_deafen)))
+        self.mute_sound.set_tooltip_text("Mute the sound (M)")
+        self.mute_mic.set_tooltip_text("Mute the microphone (N)")
+        self.deafen.set_tooltip_text("Mute both (D)")
+        for b in (self.mute_sound, self.mute_mic, self.deafen):
+            row.pack_start(b, True, True, 0)
+        body.pack_start(row, False, False, 0)
+        for kind, name in (("sink", "Play sound on"), ("source", "Listen with")):
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            box.pack_start(self.styled(Gtk.Label(label=name, xalign=0), "head"), False, False, 4)
+            self.lists[kind] = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            box.pack_start(self.lists[kind], False, False, 0)
+            body.pack_start(box, False, False, 0)
+        body.pack_start(self.button("\U000f0493  All sound settings", self.settings), False, False, 0)
+
+        catch = Gtk.EventBox()                   # swallows clicks on the card itself
+        catch.add(card)
+        catch.connect("button-press-event", lambda *_: True)
+        catch.set_halign(Gtk.Align.END)
+        catch.set_valign(Gtk.Align.START)
+        catch.set_margin_top(52)
+        catch.set_margin_end(8)
+        w.add(catch)
+        w.connect("button-press-event", lambda *_: self.close() or True)
+        w.connect("key-press-event", self.key)
+        self.refresh()
+        w.set_opacity(0)
+        w.show_all()
+        self.sliders["sink"].grab_focus()
+        self.fade(1)
+        GLib.timeout_add(700, self.refresh)
+
+    def styled(self, widget, name):
+        widget.get_style_context().add_class(name)
+        return widget
+
+    def button(self, text, act):
+        b = Gtk.Button(label=text)
+        b.connect("clicked", lambda *_: act())
+        return b
+
+    def slider(self, kind, name):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        top = Gtk.Box()
+        top.pack_start(self.styled(Gtk.Label(label=name, xalign=0), "name"), True, True, 0)
+        self.values[kind] = self.styled(Gtk.Label(xalign=1), "value")
+        top.pack_end(self.values[kind], False, False, 0)
+        box.pack_start(top, False, False, 0)
+        row = Gtk.Box(spacing=10)
+        scale = self.sliders[kind] = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, STEP)
+        scale.set_draw_value(False)
+        scale.connect("value-changed", lambda s: self.busy or self.set_volume(kind, round(s.get_value())))
+        row.pack_start(self.button("\u2212", lambda: self.nudge(kind, -STEP)), False, False, 0)
+        row.pack_start(scale, True, True, 0)
+        row.pack_start(self.button("+", lambda: self.nudge(kind, STEP)), False, False, 0)
+        box.pack_start(row, False, False, 0)
+        return box
+
+    def set_volume(self, kind, value):
+        self.touched[kind] = GLib.get_monotonic_time()
+        self.values[kind].set_text(f"{value}%")
+        pactl(f"set-{kind}-volume", f"@DEFAULT_{kind.upper()}@", f"{value}%")
+
+    def nudge(self, kind, by):
+        self.sliders[kind].set_value(min(100, max(0, self.sliders[kind].get_value() + by)))
+
+    def set_mute(self, kind, on):
+        pactl(f"set-{kind}-mute", f"@DEFAULT_{kind.upper()}@", "1" if on else "0")
+
+    def toggle(self, kind):
+        self.set_mute(kind, not self.state[kind]["mute"])
+        self.refresh()
+
+    def toggle_deafen(self):
+        on = not (self.state["sink"]["mute"] and self.state["source"]["mute"])
+        for kind in ("sink", "source"):
+            self.set_mute(kind, on)
+        self.refresh()
+
+    def choose(self, kind, name):
+        pactl(f"set-default-{kind}", name)
+        self.refresh()
+
+    def settings(self):
+        subprocess.Popen([os.path.expanduser("~/.local/bin/bar-open"), "pavucontrol"], env=CLEAN)
+        self.close()
+
+    def refresh(self):
+        if self.closing:
+            return False
+        old, self.state = self.state, read_state()
+        self.busy = True                         # our own updates must not be sent back as changes
+        for kind, s in self.state.items():
+            if GLib.get_monotonic_time() - self.touched.get(kind, -10**7) > 600_000:   # not while it is being dragged
+                self.sliders[kind].set_value(s["volume"])
+            self.values[kind].set_text("muted" if s["mute"] else f"{round(self.sliders[kind].get_value())}%")
+            self.mark(self.sliders[kind], "muted", s["mute"])
+            if not old or (old[kind]["devices"], old[kind]["current"]) != (s["devices"], s["current"]):
+                for child in self.lists[kind].get_children():
+                    child.destroy()
+                for name, text in s["devices"]:
+                    here = name == s["current"]
+                    b = self.styled(self.button(("\U000f0134  " if here else "\U000f0130  ") + text, lambda k=kind, n=name: self.choose(k, n)), "device")
+                    b.get_child().set_xalign(0)
+                    b.get_child().set_ellipsize(3)
+                    self.mark(b, "current", here)
+                    self.lists[kind].pack_start(b, False, False, 0)
+                self.lists[kind].show_all()
+        sound, mic = self.state["sink"]["mute"], self.state["source"]["mute"]
+        self.mark(self.mute_sound, "on", sound)
+        self.mark(self.mute_mic, "on", mic)
+        self.mark(self.deafen, "on", sound and mic)
+        self.busy = False
+        return True
+
+    def mark(self, widget, name, on):
+        ctx = widget.get_style_context()
+        (ctx.add_class if on else ctx.remove_class)(name)
+
+    def key(self, _w, event):
+        acts = {Gdk.KEY_Escape: self.close, Gdk.KEY_Up: lambda: self.nudge("sink", STEP), Gdk.KEY_Down: lambda: self.nudge("sink", -STEP),
+                Gdk.KEY_m: lambda: self.toggle("sink"), Gdk.KEY_n: lambda: self.toggle("source"), Gdk.KEY_d: self.toggle_deafen}
+        act = acts.get(event.keyval)
+        if act:
+            act()
+        return bool(act)
+
+    def fade(self, to):
+        start = []
+        def tick(_w, clock):
+            now = clock.get_frame_time() / 1000
+            start or start.append(now)
+            t = min(1, (now - start[0]) / FADE_MS)
+            self.win.set_opacity(t if to else 1 - t)
+            return t < 1
+        self.win.add_tick_callback(tick)
+
+    def close(self):
+        if not self.closing:
+            self.closing = True
+            self.fade(0)
+            GLib.timeout_add(FADE_MS + 40, self.quit)
+
+Volume().run([])

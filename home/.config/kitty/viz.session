@@ -1,0 +1,4 @@
+layout splits
+launch --title "Now Playing" @HOME@/.local/bin/nowplaying
+focus
+launch --location=hsplit --bias=52 --title "Visualizer" cava

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Power menu. Run again, press Escape or pick Cancel to close it.
+# Anything that closes your apps asks once more, with Cancel selected first.
+#   powermenu --dry-run   print the command instead of running it
+set -euo pipefail
+THEME="$HOME/.config/rofi/power.rasi"
+run() { "$@"; }
+if [ "${1:-}" = --dry-run ]; then run() { echo "$*"; }; fi
+if pkill -x rofi; then exit 0; fi
+
+# menu TITLE COLUMNS WIDTH ICON LABEL [ICON LABEL ...]  -> prints the picked position, counted from 0
+menu() {
+    local title=$1 columns=$2 width=$3; shift 3
+    while [ $# -gt 0 ]; do printf '%s\0icon\x1f<span color="#cba6f7">%s</span>\n' "$2" "$1"; shift 2; done |
+        rofi -dmenu -format i -no-custom -theme "$THEME" \
+            -theme-str "window { width: ${width}px; } listview { columns: $columns; } textbox-prompt { content: \"$title\"; }"
+}
+sure() { [ "$(menu "⏻  $1?  Unsaved work will be lost." 2 460 󰜺 Cancel "$2" "$1")" = 1 ]; }
+
+case "$(menu "⏻  Power" 5 760 󰌾 Lock 󰤄 Sleep 󰍃 "Log out" 󰜉 Restart 󰐥 "Shut down")" in
+    0) run loginctl lock-session ;;
+    1) run systemctl suspend ;;
+    2) sure "Log out" 󰍃 && run busctl --user call com.system76.CosmicSession /com/system76/CosmicSession com.system76.CosmicSession Exit ;;
+    3) sure "Restart" 󰜉 && run systemctl reboot ;;
+    4) sure "Shut down" 󰐥 && run systemctl poweroff ;;
+esac || true

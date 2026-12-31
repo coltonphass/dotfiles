@@ -1,0 +1,208 @@
+{
+    (
+        modifiers: [
+            Super,
+        ],
+        description: Some("App launcher (rofi)"),
+    ): Spawn("@HOME@/.local/bin/applauncher"),
+    (
+        modifiers: [
+            Super,
+        ],
+        key: "space",
+        description: Some("COSMIC search"),
+    ): System(Launcher),
+    (
+        modifiers: [
+            Super,
+        ],
+        key: "grave",
+        description: Some("Used Apps folder"),
+    ): Spawn("@HOME@/.local/bin/used-apps"),
+    (
+        modifiers: [
+            Super,
+        ],
+        key: "F1",
+        description: Some("This shortcut list"),
+    ): Spawn("@HOME@/.local/bin/keybinds"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "Escape",
+        description: Some("Power menu"),
+    ): Spawn("@HOME@/.local/bin/powermenu"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "x",
+        description: Some("Volume menu"),
+    ): Spawn("@HOME@/.local/bin/volmenu"),
+    (
+        modifiers: [
+            Super,
+        ],
+        key: "v",
+        description: Some("Clipboard history"),
+    ): Spawn("@HOME@/.local/bin/clip-history"),
+    (
+        modifiers: [
+            Super,
+            Ctrl,
+        ],
+        key: "w",
+        description: Some("Random favourite wallpaper"),
+    ): Spawn("@HOME@/.local/bin/wallpicker --random"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "f",
+        description: Some("File manager (yazi)"),
+    ): Spawn("kitty --class yazi @HOME@/.local/bin/yazi"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "w",
+        description: Some("Wallpaper picker"),
+    ): Spawn("@HOME@/.local/bin/wallpicker"),
+    (
+        modifiers: [
+            Super,
+        ],
+        key: "t",
+        description: Some("Terminal (kitty)"),
+    ): Spawn("kitty"),
+    (
+        modifiers: [
+            Super,
+        ],
+        key: "c",
+        description: Some("VS Code"),
+    ): Spawn("code"),
+    (
+        modifiers: [
+            Super,
+        ],
+        key: "d",
+        description: Some("Discord (Vesktop)"),
+    ): Spawn("flatpak run dev.vencord.Vesktop"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "g",
+        description: Some("Steam"),
+    ): Spawn("steam"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "y",
+        description: Some("YouTube Music app"),
+    ): Spawn("flatpak run com.github.th_ch.youtube_music"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "a",
+        description: Some("Claude Code"),
+    ): Spawn("kitty --class claude-code --directory @HOME@/Projects @HOME@/.local/bin/claude"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "o",
+        description: Some("OpenCode"),
+    ): Spawn("kitty --class opencode --directory @HOME@/Projects @HOME@/.local/bin/local-ai code"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "t",
+        description: Some("System monitor (btop)"),
+    ): Spawn("kitty --class btop btop"),
+    (
+        modifiers: [
+            Super,
+        ],
+        key: "Return",
+        description: Some("Full screen"),
+    ): Fullscreen,
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "m",
+        description: Some("Music window"),
+    ): Spawn("kitty --class viz --session @HOME@/.config/kitty/viz.session"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "space",
+        description: Some("Play or pause music"),
+    ): Spawn("playerctl play-pause"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "n",
+        description: Some("Next song"),
+    ): Spawn("playerctl next"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "p",
+        description: Some("Previous song"),
+    ): Spawn("playerctl previous"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "v",
+        description: Some("Music bars on the desktop"),
+    ): Spawn("@HOME@/.local/bin/desk-viz"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "s",
+        description: Some("Screenshot"),
+    ): System(Screenshot),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "d",
+        description: Some("Do not disturb"),
+    ): Spawn("@HOME@/.config/waybar/scripts/dnd.sh toggle"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "b",
+        description: Some("Bonsai"),
+    ): Spawn("kitty --class bonsai --title Bonsai @HOME@/.local/bin/cbonsai -l -i -w 60 -t 0.05"),
+}

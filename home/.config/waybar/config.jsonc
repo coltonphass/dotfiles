@@ -1,0 +1,247 @@
+// Top and bottom bars. After editing: systemctl --user restart waybar-cosmic
+[
+  {
+    "name": "top",
+    "layer": "top",
+    "position": "top",
+    "height": 46,
+    "spacing": 6,
+    "margin": "0",
+    "modules-left": [
+      "custom/apps",
+      "ext/workspaces",
+      "custom/prev",
+      "mpris",
+      "custom/next"
+    ],
+    "modules-center": [
+      "clock#time",
+      "clock#date",
+      "custom/weather"
+    ],
+    "modules-right": [
+      "tray",
+      "cpu",
+      "memory",
+      "custom/gpu",
+      "custom/ollama",
+      "wireplumber",
+      "custom/power"
+    ],
+    "custom/apps": {
+      "format": "",
+      "tooltip-format": "Apps",
+      "on-click": "~/.local/bin/bar-open ~/.local/bin/applauncher"
+    },
+    "ext/workspaces": {
+      "format": "{name}",
+      "on-click": "activate",
+      "sort-by-id": true
+    },
+    "mpris": {
+      "format": "{status_icon}  {title} • {artist}",
+      "format-stopped": "",
+      "status-icons": {
+        "playing": "",
+        "paused": ""
+      },
+      "title-len": 38,
+      "artist-len": 24,
+      "interval": 2,
+      "tooltip-format": "{title}\n{artist}\n{album}\n\nClick: play/pause   Right-click: next"
+    },
+    "clock#time": {
+      "format": "{:%I:%M %p}",
+      "tooltip": false
+    },
+    "clock#date": {
+      "format": "{:%a, %b %d}",
+      "tooltip-format": "<tt>{calendar}</tt>",
+      "calendar": {
+        "format": {
+          "today": "<span color='#cba6f7'><b>{}</b></span>"
+        }
+      }
+    },
+    "custom/weather": {
+      "exec": "~/.config/waybar/scripts/weather.py",
+      "return-type": "json",
+      "interval": 1800
+    },
+    "tray": {
+      "icon-size": 18,
+      "spacing": 10
+    },
+    "cpu": {
+      "format": "CPU {usage}%",
+      "interval": 5,
+      "on-click": "~/.local/bin/bar-open kitty --class btop btop"
+    },
+    "memory": {
+      "format": "RAM {percentage}%",
+      "interval": 10,
+      "tooltip-format": "{used:0.1f} / {total:0.1f} GiB",
+      "on-click": "~/.local/bin/bar-open kitty --class btop btop"
+    },
+    "custom/gpu": {
+      "exec": "~/.config/waybar/scripts/gpu.sh",
+      "return-type": "json",
+      "interval": 5,
+      "on-click": "~/.local/bin/bar-open kitty --class btop btop"
+    },
+    "custom/ollama": {
+      "exec": "~/.local/bin/local-ai status",
+      "return-type": "json",
+      "interval": 10,
+      "signal": 8,
+      "on-click": "~/.local/bin/bar-open ~/.local/bin/local-ai",
+      "on-click-right": "~/.local/bin/bar-open ~/.local/bin/local-ai chat"
+    },
+    "wireplumber": {
+      "format": "{icon}  {volume}%",
+      "format-muted": "  muted",
+      "format-icons": [
+        "",
+        "",
+        ""
+      ],
+      "on-click": "~/.local/bin/bar-open ~/.local/bin/volmenu",
+      "tooltip-format": "Volume menu   Right-click: mute   Scroll: louder or quieter",
+      "scroll-step": 5,
+      "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+    },
+    "custom/power": {
+      "format": "",
+      "tooltip-format": "Power menu   Right-click: lock",
+      "on-click": "~/.local/bin/bar-open ~/.local/bin/powermenu",
+      "on-click-right": "loginctl lock-session"
+    },
+    "custom/prev": {
+      "exec": "~/.config/waybar/scripts/media.sh ",
+      "interval": 3,
+      "tooltip-format": "Previous song",
+      "on-click": "playerctl previous"
+    },
+    "custom/next": {
+      "exec": "~/.config/waybar/scripts/media.sh ",
+      "interval": 3,
+      "tooltip-format": "Next song",
+      "on-click": "playerctl next"
+    }
+  },
+  {
+    "name": "bottom",
+    "layer": "top",
+    "position": "bottom",
+    "height": 52,
+    "spacing": 6,
+    "margin": "0",
+    "modules-left": [
+      "custom/used",
+      "custom/search",
+      "custom/overview"
+    ],
+    "modules-center": [
+      "custom/firefox",
+      "custom/discord",
+      "custom/code",
+      "custom/kitty",
+      "custom/ytmusic",
+      "custom/steam",
+      "custom/files",
+      "custom/settings"
+    ],
+    "modules-right": [
+      "custom/shortcuts",
+      "custom/wallpaper",
+      "custom/viz",
+      "custom/dnd"
+    ],
+    "custom/search": {
+      "format": "  Search",
+      "tooltip": false,
+      "on-click": "~/.local/bin/bar-open cosmic-launcher"
+    },
+    "custom/overview": {
+      "format": "  Overview",
+      "tooltip-format": "All windows and workspaces",
+      "on-click": "~/.local/bin/bar-open cosmic-workspaces"
+    },
+    "custom/shortcuts": {
+      "format": "  Shortcuts",
+      "tooltip-format": "Keyboard shortcuts (Super+F1)",
+      "on-click": "~/.local/bin/bar-open ~/.local/bin/keybinds"
+    },
+    "custom/wallpaper": {
+      "format": "  Wallpaper",
+      "tooltip": false,
+      "on-click": "~/.local/bin/bar-open ~/.local/bin/wallpicker",
+      "on-click-right": "~/.local/bin/bar-open ~/.local/bin/wallpicker --random"
+    },
+    "custom/viz": {
+      "format": "  Bars",
+      "tooltip-format": "Music bars on the desktop (moving)",
+      "on-click": "~/.local/bin/bar-open ~/.local/bin/desk-viz"
+    },
+    "custom/dnd": {
+      "exec": "~/.config/waybar/scripts/dnd.sh",
+      "return-type": "json",
+      "interval": 30,
+      "signal": 9,
+      "on-click": "~/.config/waybar/scripts/dnd.sh toggle"
+    },
+    "custom/firefox": {
+      "exec": "~/.config/waybar/scripts/app.sh 'Firefox' '^/usr/lib64/firefox/firefox( |$)'",
+      "return-type": "json",
+      "interval": 5,
+      "on-click": "~/.local/bin/bar-open firefox"
+    },
+    "custom/discord": {
+      "exec": "~/.config/waybar/scripts/app.sh 'Discord (Vesktop)' 'vesktop[.]bin'",
+      "return-type": "json",
+      "interval": 5,
+      "on-click": "~/.local/bin/bar-open flatpak run dev.vencord.Vesktop"
+    },
+    "custom/code": {
+      "exec": "~/.config/waybar/scripts/app.sh 'VS Code' '^/usr/share/code/code( |$)'",
+      "return-type": "json",
+      "interval": 5,
+      "on-click": "~/.local/bin/bar-open code"
+    },
+    "custom/kitty": {
+      "exec": "~/.config/waybar/scripts/app.sh 'Terminal' '^(/usr/bin/)?kitty( |$)'",
+      "return-type": "json",
+      "interval": 5,
+      "on-click": "~/.local/bin/bar-open kitty"
+    },
+    "custom/ytmusic": {
+      "exec": "~/.config/waybar/scripts/app.sh 'YouTube Music' '/youtube-music( |$)'",
+      "return-type": "json",
+      "interval": 5,
+      "on-click": "~/.local/bin/bar-open flatpak run com.github.th_ch.youtube_music"
+    },
+    "custom/steam": {
+      "exec": "~/.config/waybar/scripts/app.sh 'Steam' '/ubuntu12_32/steam( |$)'",
+      "return-type": "json",
+      "interval": 5,
+      "on-click": "~/.local/bin/bar-open steam"
+    },
+    "custom/files": {
+      "exec": "~/.config/waybar/scripts/app.sh 'Files' '^(/usr/bin/)?cosmic-files( |$)'",
+      "return-type": "json",
+      "interval": 5,
+      "on-click": "~/.local/bin/bar-open cosmic-files"
+    },
+    "custom/settings": {
+      "exec": "~/.config/waybar/scripts/app.sh 'Settings' '^(/usr/bin/)?cosmic-settings( |$)'",
+      "return-type": "json",
+      "interval": 5,
+      "on-click": "~/.local/bin/bar-open cosmic-settings"
+    },
+    "custom/used": {
+      "format": "  Used Apps",
+      "tooltip": false,
+      "on-click": "~/.local/bin/bar-open ~/.local/bin/used-apps"
+    }
+  }
+]

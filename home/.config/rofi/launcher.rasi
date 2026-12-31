@@ -1,0 +1,101 @@
+/* Square, matte launcher: Catppuccin Mocha with mauve accents. */
+configuration {
+    modi: "drun,run,filebrowser";
+    show-icons: true;
+    display-drun: "󰀻  Apps";
+    display-run: "  Run";
+    display-filebrowser: "  Files";
+    drun-display-format: "{name}\r[<span size='small' alpha='60%'>{comment}</span>]";
+    drun-match-fields: "name,generic,keywords,exec";
+    font: "JetBrainsMono Nerd Font 11";
+    hover-select: true;
+    me-select-entry: "";
+    me-accept-entry: "MousePrimary";
+}
+
+* {
+    mantle:  #181825;
+    base:    #1e1e2e;
+    surface: #313244;
+    line:    #45475a;
+    text:    #cdd6f4;
+    sub:     #a6adc8;
+    mauve:   #cba6f7;
+    background-color: transparent;
+    text-color: @text;
+}
+
+window {
+    width: 720px;
+    border: 2px solid;
+    border-color: @mauve;
+    border-radius: 0px;
+    background-color: @base;
+}
+
+mainbox {
+    spacing: 0px;
+    children: [ inputbar, message, listview, footer ];
+}
+
+inputbar {
+    margin: 12px 12px 8px 12px;
+    padding: 11px 14px;
+    spacing: 12px;
+    border: 2px solid;
+    border-color: @mauve;
+    background-color: @surface;
+    children: [ textbox-search, entry, num-filtered-rows ];
+}
+
+textbox-search {
+    expand: false;
+    content: "";
+    text-color: @mauve;
+}
+
+entry {
+    placeholder: "Search...";
+    placeholder-color: #7f849c;
+    cursor-color: @mauve;
+    cursor-blink: false;
+}
+
+num-filtered-rows { expand: false; text-color: @sub; }
+
+message { margin: 0px 12px 8px 12px; padding: 8px; background-color: @mantle; }
+
+listview {
+    margin: 0px 12px 10px 12px;
+    lines: 8;
+    columns: 1;
+    spacing: 2px;
+    fixed-height: true;
+    scrollbar: false;
+}
+
+element { padding: 7px 12px; spacing: 14px; cursor: pointer; }
+element normal.normal, element alternate.normal { background-color: transparent; }
+element selected.normal, element selected.active { background-color: @surface; }
+element-icon { size: 34px; vertical-align: 0.5; }
+element-text { text-color: inherit; vertical-align: 0.5; }
+
+footer {
+    expand: false;
+    orientation: horizontal;
+    padding: 6px;
+    background-color: @mantle;
+    children: [ mode-switcher, textbox-hint ];
+}
+
+mode-switcher { expand: true; spacing: 4px; }
+button { expand: false; padding: 6px 12px; text-color: @sub; cursor: pointer; }
+button selected { background-color: #cba6f740; text-color: @mauve; }
+
+textbox-hint {
+    expand: false;
+    padding: 6px 8px;
+    content: "↑↓ nav   ↵ open   Ctrl+Tab mode";
+    text-color: @sub;
+    font: "JetBrainsMono Nerd Font 9";
+}
