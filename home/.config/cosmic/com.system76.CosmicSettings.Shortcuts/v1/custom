@@ -125,7 +125,15 @@
         ],
         key: "o",
         description: Some("OpenCode"),
-    ): Spawn("kitty --class opencode --directory @HOME@/Projects @HOME@/.local/bin/local-ai code"),
+    ): Spawn("kitty --class opencode --directory @HOME@/Projects @HOME@/.local/bin/ai-code"),
+    (
+        modifiers: [
+            Super,
+            Shift,
+        ],
+        key: "i",
+        description: Some("AI menu"),
+    ): Spawn("@HOME@/.local/bin/aimenu"),
     (
         modifiers: [
             Super,

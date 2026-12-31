@@ -8,11 +8,12 @@ Fedora and the COSMIC desktop in Catppuccin Mocha Mauve: square, matte and calm.
 |---|---|
 | **System** | Fedora 44, COSMIC (Wayland) |
 | **Bars** | Waybar, top and bottom |
-| **Menus** | rofi, plus two small GTK popups |
+| **Menus** | rofi, plus three small GTK popups |
 | **Terminal** | kitty, starship, fastfetch |
 | **Files, git, system** | yazi, lazygit, btop |
 | **Music** | Pear Desktop (YouTube Music), a custom player window, cava |
 | **Discord** | Vesktop with system24 |
+| **AI** | OpenCode, Claude Code and a local model, from one bar button |
 | **Browser** | Firefox with custom styles |
 | **Font** | JetBrainsMono Nerd Font |
 
@@ -23,7 +24,7 @@ Fedora and the COSMIC desktop in Catppuccin Mocha Mauve: square, matte and calm.
 | ![VS Code, lazygit and a local AI chat](screenshots/11-coding.webp) Coding, with a private AI chat that runs on the PC | ![Discord, terminal and music](screenshots/12-discord.webp) Discord and music |
 | ![Firefox, a bonsai and the file manager](screenshots/13-browsing.webp) Firefox, bonsai and Files | ![Plain desktop](screenshots/02-desktop.webp) The desktop |
 | ![App launcher](screenshots/03-launcher.webp) App launcher | ![Wallpaper picker](screenshots/04-wallpapers.webp) Wallpaper picker with favourites |
-| ![Used Apps folder](screenshots/05-used-apps.webp) Used Apps folder | ![Shortcut list](screenshots/06-shortcuts.webp) Shortcut list |
+| ![Used Apps folder](screenshots/05-used-apps.webp) Used Apps folder | ![AI menu open over OpenCode](screenshots/14-ai-menu.webp) AI menu, with OpenCode |
 | ![Volume menu](screenshots/07-volume.webp) Volume menu | ![Power menu](screenshots/08-power.webp) Power menu |
 | ![Clipboard history](screenshots/09-clipboard.webp) Clipboard history | ![Music bars](screenshots/10-music-bars.webp) Music bars on the desktop |
 
@@ -73,7 +74,8 @@ It is a download of several gigabytes.
 
 - **Weather:** the bar uses the location saved by the COSMIC weather applet. No location is stored here.
 - **Music search and queue:** in Pear Desktop, turn on the API Server plugin. Put any name you like in `~/.config/nowplaying/pear-client-id`, open the music window and approve it once.
-- **Local AI:** run `ollama pull qwen3.5:9b`. The bar button starts it, and stops it to free the graphics card.
+- **AI menu:** install [OpenCode](https://opencode.ai) and Claude Code so that `opencode` and `claude` are in `~/.local/bin`. In OpenCode, `/connect` adds a service and `/models` switches between them.
+- **Local AI:** run `ollama pull qwen3.5:9b`. The AI menu starts it, and stops it to free the graphics card.
 - **Discord:** pick the system24 theme in Vesktop's settings.
 - **Steam:** run `steam-colors`, then restart Steam. `steam-colors remove` undoes it.
 - **VS Code:** my settings are in [`extras/vscode`](extras/vscode/settings.json).
@@ -111,6 +113,7 @@ Super+F1 shows this list on screen.
 | Super + Shift + G | Steam |
 | Super + Shift + A | Claude Code |
 | Super + Shift + O | OpenCode |
+| Super + Shift + I | AI menu |
 | Super + Shift + T | System monitor (btop) |
 | Super + B | Firefox |
 | Super + F | Files |

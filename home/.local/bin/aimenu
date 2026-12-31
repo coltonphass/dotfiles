@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""AI menu for the top bar. Run again, press Escape or click outside to close it.
+
+Up, Down and Enter choose, or press the number shown.
+"""
+import os, subprocess, sys, urllib.request
+PRIVATE = os.path.expanduser("~/.local/opt/waybar/lib")
+if os.path.isdir(PRIVATE) and "AIMENU_ENV" not in os.environ:
+    os.execve(sys.executable, [sys.executable, os.path.abspath(__file__)], dict(os.environ, AIMENU_ENV="1", LD_LIBRARY_PATH=PRIVATE, GI_TYPELIB_PATH=PRIVATE))
+import warnings
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+import gi
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell
+
+CLEAN = {k: v for k, v in os.environ.items() if k not in ("LD_LIBRARY_PATH", "GI_TYPELIB_PATH", "AIMENU_ENV")}
+BIN = os.path.expanduser("~/.local/bin/")
+PROJECTS = os.path.expanduser("~/Projects")
+FADE_MS = 120
+TERM = ["kitty", "--directory", PROJECTS if os.path.isdir(PROJECTS) else os.path.expanduser("~"), "--class"]
+# icon, name, what it is, command, only while the local AI is on
+CHOICES = [
+    ("\U000f0b79", "OpenCode", "Claude, ChatGPT, Gemini and more in one chat", TERM + ["opencode", BIN + "ai-code"], False),
+    ("\U000f018d", "Claude", "Claude Code on its own", TERM + ["claude-code", BIN + "claude"], False),
+    ("\U000f06a9", "Local AI chat", "Private, runs on this computer", [BIN + "local-ai", "chat"], False),
+    ("\U000f0425", "Turn off local AI", "Closes its chats and frees the graphics card", [BIN + "local-ai", "stop"], True),
+]
+CSS = b"""
+* { font-family: "JetBrainsMono Nerd Font"; font-size: 13px; transition: none; border-radius: 0; }
+window { background: transparent; }
+.card { background: #1e1e2e; border: 2px solid #cba6f7; }
+.title { background: #181825; border-bottom: 2px solid #45475a; padding: 11px 16px; }
+.title label { color: #cba6f7; font-weight: bold; font-size: 15px; }
+.title .state { color: #7f849c; font-weight: normal; font-size: 12px; }
+.title .state.on { color: #a6e3a1; }
+.body { padding: 12px; }
+button { background: #181825; background-image: none; border: 2px solid #45475a; box-shadow: none; text-shadow: none; outline: none; padding: 9px 12px; }
+button:hover, button:focus { background: #313244; border-color: #cba6f7; }
+button .icon { color: #cba6f7; font-size: 20px; }
+button .name { color: #cdd6f4; font-weight: bold; }
+button .about, button .number { color: #a6adc8; font-size: 12px; font-weight: normal; }
+button.off .icon, button.off .name { color: #f38ba8; }
+button.off:hover, button.off:focus { border-color: #f38ba8; }
+"""
+
+def local_ai_on():
+    try:
+        return urllib.request.urlopen("http://127.0.0.1:11434/api/version", timeout=.4).status == 200
+    except OSError:
+        return False
+
+def styled(widget, *names):
+    for name in names:
+        widget.get_style_context().add_class(name)
+    return widget
+
+class Menu(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="local.AiMenu")
+        self.win, self.closing, self.keys = None, False, {}
+
+    def do_activate(self):
+        if self.win:
+            return self.close()
+        style = Gtk.CssProvider()
+        style.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        w = self.win = Gtk.ApplicationWindow(application=self)
+        w.set_app_paintable(True)
+        w.set_visual(w.get_screen().get_rgba_visual() or w.get_visual())
+        GtkLayerShell.init_for_window(w)
+        GtkLayerShell.set_namespace(w, "aimenu")
+        GtkLayerShell.set_layer(w, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_exclusive_zone(w, -1)
+        GtkLayerShell.set_keyboard_mode(w, GtkLayerShell.KeyboardMode.ON_DEMAND)
+        for edge in (GtkLayerShell.Edge.TOP, GtkLayerShell.Edge.BOTTOM, GtkLayerShell.Edge.LEFT, GtkLayerShell.Edge.RIGHT):
+            GtkLayerShell.set_anchor(w, edge, True)
+
+        on = local_ai_on()
+        card = styled(Gtk.Box(orientation=Gtk.Orientation.VERTICAL), "card")
+        card.set_size_request(410, -1)
+        title = styled(Gtk.Box(), "title")
+        title.pack_start(Gtk.Label(label="\U000f06a9  AI"), False, False, 0)
+        title.pack_end(styled(Gtk.Label(label="local AI on" if on else "local AI off"), "state", *(["on"] if on else [])), False, False, 0)
+        card.pack_start(title, False, False, 0)
+        body = styled(Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8), "body")
+        card.pack_start(body, False, False, 0)
+        first = None
+        for icon, name, about, command, needs_on in CHOICES:
+            if needs_on and not on:
+                continue
+            number = len(self.keys) + 1
+            b = styled(Gtk.Button(), *(["off"] if needs_on else []))
+            row = Gtk.Box(spacing=14)
+            row.pack_start(styled(Gtk.Label(label=icon), "icon"), False, False, 0)
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            text.pack_start(styled(Gtk.Label(label=name, xalign=0), "name"), False, False, 0)
+            text.pack_start(styled(Gtk.Label(label=about, xalign=0), "about"), False, False, 0)
+            row.pack_start(text, True, True, 0)
+            row.pack_end(styled(Gtk.Label(label=str(number)), "number"), False, False, 0)
+            b.add(row)
+            b.connect("clicked", lambda _b, c=command: self.launch(c))
+            body.pack_start(b, False, False, 0)
+            self.keys[str(number)] = command
+            first = first or b
+
+        catch = Gtk.EventBox()                   # swallows clicks on the card itself
+        catch.add(card)
+        catch.connect("button-press-event", lambda *_: True)
+        catch.set_halign(Gtk.Align.END)
+        catch.set_valign(Gtk.Align.START)
+        catch.set_margin_top(52)
+        catch.set_margin_end(8)
+        w.add(catch)
+        w.connect("button-press-event", lambda *_: self.close() or True)
+        w.connect("key-press-event", self.key)
+        w.set_opacity(0)
+        w.show_all()
+        first.grab_focus()
+        self.fade(1)
+
+    def launch(self, command):
+        if not self.closing:
+            subprocess.Popen([BIN + "bar-open", *command], env=CLEAN)
+            self.close()
+
+    def key(self, _w, event):
+        name = (Gdk.keyval_name(event.keyval) or "").removeprefix("KP_")
+        if name == "Escape":
+            self.close()
+        elif name in self.keys:
+            self.launch(self.keys[name])
+        else:
+            return False
+        return True
+
+    def fade(self, to):
+        start = []
+        def tick(_w, clock):
+            now = clock.get_frame_time() / 1000
+            start or start.append(now)
+            t = min(1, (now - start[0]) / FADE_MS)
+            self.win.set_opacity(t if to else 1 - t)
+            return t < 1
+        self.win.add_tick_callback(tick)
+
+    def close(self):
+        if not self.closing:
+            self.closing = True
+            self.fade(0)
+            GLib.timeout_add(FADE_MS + 40, self.quit)
+
+Menu().run([])

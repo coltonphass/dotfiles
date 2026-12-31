@@ -17,6 +17,7 @@ FILES=(
     .config/kitty
     .config/lazygit/config.yml
     .config/opencode/opencode.json
+    .config/opencode/cli.json
     .config/rofi
     .config/steam-colors/colors.js
     .config/waybar
@@ -34,7 +35,7 @@ FILES=(
     .local/share/icons/hicolor/scalable/apps/used-apps.svg
     .local/share/used-apps
 )
-for name in applauncher bar-open clip-history desk-viz keybinds local-ai nowplaying powermenu steam-colors \
+for name in ai-code aimenu applauncher bar-open clip-history desk-viz keybinds local-ai nowplaying powermenu steam-colors \
             topbar used-apps volmenu wallpicker wallpicker-preview waybar-run; do
     FILES+=(".local/bin/$name")
 done

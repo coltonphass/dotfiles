@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Private AI chat that runs on this computer (Ollama).
-#   local-ai          the bar button: off -> start it and open a chat; on -> close chats and stop it
+#   local-ai          off -> start it and open a chat; on -> close chats and stop it
 #   local-ai chat     open another chat (starts it if needed)
 #   local-ai code     start it, then run OpenCode in this terminal
 #   local-ai stop     close chats, stop it and free the graphics card
@@ -54,10 +54,10 @@ case "${1:-toggle}" in
         ;;
     status)
         if ! loaded=$(curl -fs -m 1 "$API/api/ps"); then
-            echo '{"text":"󰚩  Ask AI","tooltip":"Private AI chat on this computer (off)\nClick: start it and open a chat"}'
+            echo '{"text":"󰚩  AI","tooltip":"OpenCode, Claude and local AI\nLocal AI is off\nRight-click: start it and open a chat"}'
         else
             jq -c '([.models[]? | "\(.name), using \(.size_vram / 1e8 | round / 10) GB of graphics memory"] | join("\n")) as $m
-                | {text: "󰚩  AI on", class: "on", tooltip: ("Private AI chat on this computer (on)\n" + (if $m == "" then "Idle, using no graphics memory" else $m end) + "\nClick: close all chats and turn off\nRight-click: open another chat")}' <<<"$loaded"
+                | {text: "󰚩  Local AI on", class: "on", tooltip: ("OpenCode, Claude and local AI\nLocal AI is on\n" + (if $m == "" then "Idle, using no graphics memory" else $m end) + "\nClick: menu, where you can turn it off\nRight-click: open another chat")}' <<<"$loaded"
         fi ;;
     *) sed -n '2,9s/^# //p' "$0"; exit 1 ;;
 esac

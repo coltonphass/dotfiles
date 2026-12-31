@@ -94,7 +94,7 @@
       "return-type": "json",
       "interval": 10,
       "signal": 8,
-      "on-click": "~/.local/bin/bar-open ~/.local/bin/local-ai",
+      "on-click": "~/.local/bin/bar-open ~/.local/bin/aimenu",
       "on-click-right": "~/.local/bin/bar-open ~/.local/bin/local-ai chat"
     },
     "wireplumber": {

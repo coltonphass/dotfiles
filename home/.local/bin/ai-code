@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# OpenCode with the online AIs (Claude, ChatGPT, Gemini...), without starting the local one.
+# Opens on the online model you used last, or Claude the first time. Switch inside with /models or F2; /connect adds a service.
+set -euo pipefail
+model=$(jq -r 'first(.recent[] | select(.providerID != "ollama") | "\(.providerID)/\(.modelID)") // empty' \
+    "$HOME/.local/state/opencode/model.json" 2>/dev/null || true)
+OPENCODE_CONFIG_CONTENT=$(jq -nc --arg m "${model:-claude-agent/sonnet}" '{model: $m}')
+export OPENCODE_CONFIG_CONTENT
+exec "$HOME/.local/bin/opencode" --standalone "$@"

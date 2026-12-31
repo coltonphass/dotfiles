@@ -9,7 +9,7 @@ CUSTOM = os.path.expanduser("~/.config/cosmic/com.system76.CosmicSettings.Shortc
 DEFAULT = "/usr/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/defaults"
 KEYS = {"grave": "`", "space": "Space", "Return": "Enter", "slash": "/", "question": "?", "period": ".", "comma": ",", "equal": "=", "minus": "-", "Escape": "Esc", "Print": "Print Screen"}
 # Which box a custom shortcut goes in, by a word in its description. Anything else lands in "More".
-GROUPS = [("Music", r"music|song|bars"), ("Apps", r"terminal|vs code|discord|claude|opencode|steam|monitor|firefox|youtube|yazi"),
+GROUPS = [("Music", r"music|song|bars"), ("Apps", r"terminal|vs code|discord|claude|opencode|ai menu|steam|monitor|firefox|youtube|yazi"),
           ("Open & find", r"search|launcher|used apps|shortcut|wallpaper|clipboard"), ("Windows", r"full screen"), ("Extras", r"bonsai|disturb|screenshot"), ("System", r"power|volume")]
 # Built-in actions worth showing: (box, action pattern, label, fixed key text when many are merged into one line)
 BUILTIN = [("Windows", r"Close$", "Close window", None), ("Windows", r"Maximize$", "Maximize (keeps the bars)", None), ("Windows", r"ToggleWindowFloating", "Float or tile this window", None),
